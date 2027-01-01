@@ -1,0 +1,18 @@
+{
+  "practice": [
+    {"id":"blya","text":"Бля…","stress":"Бл+я...","rate":0.78,"duration":0.93},
+    {"id":"suka","text":"Сука.","stress":"С+ука.","rate":0.95,"duration":0.93},
+    {"id":"how","text":"Как же там?..","stress":"К+ак же т+ам?","rate":0.84,"duration":1.78},
+    {"id":"da-blya","text":"Да бля…","stress":"Да бл+я...","rate":0.84,"duration":1.15},
+    {"id":"wait","text":"Сейчас, сейчас…","stress":"Сейч+ас, сейч+ас...","rate":1.04,"duration":1.78},
+    {"id":"yomoyo","text":"Да ё-моё…","stress":"Да ё-моё...","rate":0.87,"duration":1.42},
+    {"id":"again","text":"Так, ещё раз.","stress":"Т+ак, ещё р+аз.","rate":0.96,"duration":1.55},
+    {"id":"almost","text":"Блин, почти получилось.","stress":"Бл+ин, почт+и получ+илось.","rate":0.98,"duration":2.06},
+    {"id":"why","text":"Ну как так-то?!","stress":"Ну к+ак т+ак-то?!","rate":0.91,"duration":1.56}
+  ],
+  "bite": [
+    {"id":"mosquito","text":"Ебучий комар!","stress":"Еб+учий ком+ар!","rate":1.06,"duration":1.52},
+    {"id":"zaebal","text":"Заебал!","stress":"Заеб+ал!","rate":0.96,"duration":1.12},
+    {"id":"go-away","text":"Иди на хуй!","stress":"Ид+и на х+уй!","rate":1.02,"duration":1.42}
+  ]
+}

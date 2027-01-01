@@ -1,7 +1,14 @@
-By default the pianist uses the browser’s Russian speech engine. The game
-prefers a male Russian voice and adjusts pitch and speed per line. Press M
-to mute both the piano and voice. Subtitles appear if speech is unavailable.
+Run `npm run voices` from the project root on macOS to render the dialogue.
+This creates an isolated Python environment in .voices, downloads the Silero
+v5_5_ru model and writes 24 kHz mono WAVs into src/audio/generated.
+The default speaker is Eugene. To switch voices run `npm run voices -- aidar`.
+Regeneration replaces only the named WAVs in generated. Keep those WAVs with
+the project when deploying. Neither Python nor model weights ship to players.
 
-An optional 7.5-second WAV named `pianist.wav` or
-`music-7.5s-c65857bdb757.wav` here overrides browser speech. The three
-phrases should start near 0.4, 2.65, and 5.04 seconds.
+Edit lines.json to change dialogue. The stress field uses + before a stressed
+vowel, with automatic stress disabled. The text field is used for captions
+and browser speech when a clip is unavailable.
+
+Model source and license (CC BY-NC-SA 4.0)
+https://github.com/snakers4/silero-models
+https://github.com/snakers4/silero-models/blob/master/LICENSE

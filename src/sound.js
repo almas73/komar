@@ -1,30 +1,29 @@
+import dialogue from './audio/lines.json'
 import { russianSpeech } from './russianSpeech.js'
 import { makePiano } from './pianoSound.js'
 import { practice } from './practice.js'
 
 const recordings=import.meta.glob('./audio/*.wav',{eager:true,query:'?url',import:'default'})
 const voiceURL=recordings['./audio/music-7.5s-c65857bdb757.wav'] ?? recordings['./audio/pianist.wav']
-const lines=[
-  {text:'Бля…',rate:.78,duration:.93},
-  {text:'Сука.',rate:.95,duration:.93},
-  {text:'Как же там?..',rate:.84,duration:1.78},
-  {text:'Да бля…',rate:.84,duration:1.15},
-  {text:'Сейчас, сейчас…',rate:1.04,duration:1.78},
-  {text:'Да ё-моё…',rate:.87,duration:1.42},
-  {text:'Так, ещё раз.',rate:.96,duration:1.55},
-  {text:'Блин, почти получилось.',rate:.98,duration:2.06},
-  {text:'Ну как так-то?!',rate:.91,duration:1.56},
-]
-const biteLines=[
-  {text:'Ебучий комар!',rate:1.06,duration:1.52},
-  {text:'Заебал!',spokenText:'Заеба́л!',rate:.96,duration:1.12},
-  {text:'Иди на хуй!',rate:1.02,duration:1.42},
-]
+const {practice:lines,bite:biteLines}=dialogue
+const generated=import.meta.glob('./audio/generated/*.wav',{eager:true,query:'?url',import:'default'})
 const slices=[[0,2.13],[2.13,2.38],[4.51,2.99]]
 
 export function sound(camera) {
   let ctx,master,panner,piano,voice,muted=false
+  const clips=new Map()
   const speech=russianSpeech()
+  function loadLines(){
+    for(const reply of [...lines,...biteLines]){
+      const url=generated[`./audio/generated/${reply.id}.wav`]
+      if(!url)continue
+      fetch(url).then(r=>r.arrayBuffer()).then(data=>ctx.decodeAudioData(data))
+        .then(buffer=>{
+          clips.set(reply.id,buffer)
+          reply.duration=buffer.duration
+        }).catch(()=>console.warn('Could not load voice line',reply.id))
+    }
+  }
   let pending=false,spoken=false
   function quiet(){
     pending=false
@@ -48,6 +47,7 @@ export function sound(camera) {
       panner=ctx.createStereoPanner()
       panner.connect(master).connect(ctx.destination)
       piano=makePiano(ctx,panner)
+      loadLines()
       if(voiceURL)fetch(voiceURL).then(r=>r.arrayBuffer()).then(data=>ctx.decodeAudioData(data))
         .then(buffer=>voice=buffer).catch(()=>console.warn('Pianist voice unavailable'))
     }
@@ -72,23 +72,25 @@ export function sound(camera) {
     else unlock()
   })
   function mutter(index,now){
-    const recorded=voice && slices[index]
     line=index===-1?lastBiteLine:lines[index]
+    const audio=clips.get(line.id)
+    const recorded=audio ? [0,audio.duration] : voice && slices[index]
     lineAt=now+.36
     lineEnd=lineAt+line.duration
-    spoken=false
+    spoken=!!recorded
     pending=!recorded && !muted
     if(!recorded || muted)return
     const [offset,duration]=recorded
     const clip=ctx.createBufferSource()
-    clip.buffer=voice
+    clip.buffer=audio ?? voice
+    const start=audio ? lineAt : now
     const gain=ctx.createGain()
-    gain.gain.setValueAtTime(0,now)
-    gain.gain.linearRampToValueAtTime(1,now+.035)
-    gain.gain.setValueAtTime(1,now+duration-.06)
-    gain.gain.linearRampToValueAtTime(0,now+duration)
+    gain.gain.setValueAtTime(0,start)
+    gain.gain.linearRampToValueAtTime(1,start+.015)
+    gain.gain.setValueAtTime(1,start+duration-.06)
+    gain.gain.linearRampToValueAtTime(0,start+duration)
     clip.connect(gain).connect(panner)
-    clip.start(now,offset,duration)
+    clip.start(start,offset,duration)
   }
   const state={event:null,now:0,talking:false}
   window.addEventListener('pagehide',quiet)
@@ -134,14 +136,14 @@ export function sound(camera) {
     if(pending && now>=lineAt){
       pending=false
       if(!muted && !document.hidden && now<lineEnd){
-        speech?.say(line.spokenText ?? line.text,line.rate,volume)
+        speech?.say(line.text,line.rate,volume)
       }
     }
     if(speech?.speaking)spoken=true
     state.event=event
     state.now=now
     state.talking=line!==null && now>=lineAt && now<lineEnd
-    caption.hidden=!state.talking || (voice && slices[lines.indexOf(line)]) || spoken || now<lineAt+.18 || muted || distance>7
+    caption.hidden=!state.talking || spoken || now<lineAt+.18 || muted || distance>7
     if(!caption.hidden && caption.textContent!==line.text)caption.textContent=line.text
     return state
   }

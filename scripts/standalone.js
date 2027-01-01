@@ -1,7 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { build } from 'vite'
 
-const {output}=await build({build:{write:false,modulePreload:false}})
+const {output}=await build({build:{write:false,modulePreload:false,assetsInlineLimit:Infinity}})
 const script=output.find(file=>file.type==='chunk').code
 const css=output.find(file=>file.fileName.endsWith('.css')).source
 const html=(await readFile('index.html','utf8'))
