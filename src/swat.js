@@ -62,7 +62,7 @@ function raiseArm(arm){
   return pose
 }
 
-export function swatting(arms,keys,player,meal,audio,camera){
+export function swatting(arms,keys,player,meal,audio,camera,guest){
   const {walker,insect}=player
   const warning=document.querySelector('#warning')
   const timer=warning.querySelector('i')
@@ -76,7 +76,7 @@ export function swatting(arms,keys,player,meal,audio,camera){
     for(const component of [base,fore,hand])component.traverse(m=>{if(m.isMesh)meshes.add(m)})
     return meshes
   })
-  let pose=null,landing=-1,elapsed=0,wait=0,escaped=false,feeding=false,contact=false
+  let attacker=null,pose=null,landing=-1,elapsed=0,wait=0,escaped=false,feeding=false,contact=false
   function warn(active){
     player.warn(active)
     warning.hidden=!active
@@ -104,14 +104,21 @@ export function swatting(arms,keys,player,meal,audio,camera){
     escaped=contact=false
     point.copy(walker.point)
     normal.copy(walker.normal)
-    // Never try to slap a hand with itself.
-    const occupied=groups.findIndex(set=>set.has(walker.anchor))
-    const use=occupied>=0?1-occupied:Number(arms[1].shoulder.distanceToSquared(point)<arms[0].shoulder.distanceToSquared(point))
-    walker.ignore(groups[use])
-    pose=raiseArm(arms[use])
-    for(const key of keys){
-      key.userData.until=-1
-      key.position.y=key.userData.rest
+    attacker=walker.target
+    if(attacker==='hoodie'){
+      const strike=guest.strike(walker.anchor)
+      walker.ignore(strike.meshes)
+      pose=strike.pose
+    }else{
+      // Never try to slap a hand with itself.
+      const occupied=groups.findIndex(set=>set.has(walker.anchor))
+      const use=occupied>=0?1-occupied:Number(arms[1].shoulder.distanceToSquared(point)<arms[0].shoulder.distanceToSquared(point))
+      walker.ignore(groups[use])
+      pose=raiseArm(arms[use])
+      for(const key of keys){
+        key.userData.until=-1
+        key.position.y=key.userData.rest
+      }
     }
     timer.style.transform='scaleX(1)'
     warn(true)
@@ -140,7 +147,7 @@ export function swatting(arms,keys,player,meal,audio,camera){
   }
   function update(dt){
     if(!pose){
-      if(!walker.onPianist){
+      if(!walker.target || meal.dead(walker.target)){
         landing=-1
         feeding=false
         return
@@ -159,7 +166,7 @@ export function swatting(arms,keys,player,meal,audio,camera){
     if(meal.lost && elapsed>=strikeAt+2)return
     elapsed+=dt
     if(!contact){
-      if(!walker.onPianist || walker.landing!==landing)escaped=true
+      if(walker.target!==attacker || walker.landing!==landing)escaped=true
       if(!escaped && elapsed<.78){
         point.copy(walker.point)
         normal.copy(walker.normal)
@@ -180,5 +187,5 @@ export function swatting(arms,keys,player,meal,audio,camera){
       landing=-1
     }
   }
-  return {update,reset,get active(){return !!pose}}
+  return {update,reset,get attacker(){return pose?attacker:null}}
 }

@@ -13,36 +13,46 @@ export function feeding(onBite) {
   const button=document.querySelector('#touch-bite')
   const shortcut=document.querySelector('#bite')
   const pips=Array.from({length:tapsNeeded},()=>dots.appendChild(document.createElement('i')))
-  const drops=[meter.querySelector('svg')]
-  while(drops.length<meals){
-    const drop=drops[0].cloneNode(true)
-    drops.at(-1).after(drop)
-    drops.push(drop)
+  const completed={pianist:0,hoodie:0}
+  const rows=[...meter.querySelectorAll('[data-target]')]
+  const drop=meter.querySelector('svg')
+  for(const row of rows){
+    while(row.querySelectorAll('svg').length<meals)row.append(drop.cloneNode(true))
   }
-  let taps=0,deadline=0,fill=0,completed=0,remaining=0,stab=0
-  let visible=false,phase='ready'
+  let taps=0,deadline=0,fill=0,remaining=0,stab=0
+  let target=null,fallen=null,phase='ready'
+  const dead=id=>completed[id]===meals
   function refresh(){
-    const available=visible && phase==='ready'
+    const available=target && phase==='ready'
     button.hidden=shortcut.hidden=!available
-    hint.hidden=phase==='lost' || phase==='won' || (!visible && phase==='ready')
+    hint.hidden=phase==='lost' || !!fallen || (!target && phase==='ready')
     label.textContent=phase==='digesting'?'Digesting · '+Math.ceil(remaining)+'s':
       phase==='full'?'Full · Take off':phase==='feeding'?'Feeding':'Bite'
     dots.hidden=!available
     pips.forEach((pip,i)=>pip.classList.toggle('filled',i<taps))
-    drops.forEach((drop,i)=>drop.classList.toggle('filled',i<completed))
+    for(const row of rows){
+      const id=row.dataset.target
+      row.classList.toggle('current',target===id)
+      row.classList.toggle('down',dead(id))
+      row.querySelectorAll('svg').forEach((icon,i)=>{
+        icon.classList.toggle('filled',i<completed[id])
+        icon.classList.toggle('next',i===completed[id])
+      })
+    }
     meter.classList.toggle('drinking',phase==='feeding')
     meter.classList.toggle('full',fill===1)
     const percent=Math.floor(fill*100)
     amount.textContent=percent+'%'
     meter.setAttribute('aria-valuenow',percent)
-    meter.setAttribute('aria-valuetext',percent+'% full, '+completed+' of '+meals+' feeds')
+    meter.setAttribute('aria-valuetext',percent+'% full, piano '+completed.pianist+'/3, hoodie '+completed.hoodie+'/3')
     bar.style.transform='scaleX('+fill+')'
   }
-  function contact(onPianist){
-    visible=onPianist
-    if(!visible){
-      taps=stab=0
-      if(phase==='feeding')phase='ready'
+  function contact(id){
+    target=dead(id)?null:id
+    taps=stab=0
+    if(phase==='feeding'){
+      phase='ready'
+      fill=0
     }
     refresh()
   }
@@ -53,7 +63,7 @@ export function feeding(onBite) {
     refresh()
   }
   function tap(){
-    if(!visible || phase!=='ready')return
+    if(!target || phase!=='ready')return
     const now=performance.now()
     if(now>deadline)taps=0
     deadline=now+1150
@@ -62,7 +72,7 @@ export function feeding(onBite) {
     if(taps===tapsNeeded){
       taps=0
       phase='feeding'
-      onBite()
+      onBite(target)
     }
     refresh()
   }
@@ -71,8 +81,9 @@ export function feeding(onBite) {
     if(phase==='feeding'){
       fill=Math.min(1,fill+dt/secondsPerMeal)
       if(fill===1){
-        completed++
-        phase=completed===meals?'won':'full'
+        completed[target]++
+        phase='full'
+        if(dead(target))fallen=target
       }
       refresh()
     }else if(phase==='digesting'){
@@ -86,17 +97,20 @@ export function feeding(onBite) {
     }
   }
   function reset(){
-    fill=completed=remaining=0
+    fill=completed.pianist=completed.hoodie=remaining=0
+    fallen=null
     phase='ready'
-    contact(false)
+    contact(null)
   }
   return {
-    tap,contact,takeOff,update,reset,
+    tap,contact,takeOff,update,reset,dead,
+    resume(){fallen=null;takeOff()},
+    get fallen(){return fallen},
     kill(){phase='lost';taps=stab=0;refresh()},
     get lost(){return phase==='lost'},
-    get over(){return phase==='lost' || phase==='won'},
+    get over(){return phase==='lost' || !!fallen},
     get active(){return phase==='feeding'},
-    get won(){return phase==='won'},
+    get won(){return dead('pianist') && dead('hoodie')},
     get fill(){return fill},
     get stab(){return stab}
   }

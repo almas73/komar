@@ -5,7 +5,7 @@ const skin=0xe0aa8a, brow=0x634232, lip=0xbd7967
 const umber=0x493126, chestnut=0x694834, straw=0x946b47
 
 // Tapered locks with a flattened section, measured in the head's local frame.
-function lock(head,color,path,width,depth,normal=[0,0,1]){
+export function lock(head,color,path,width,depth,normal=[0,0,1]){
   const curve=new T.CatmullRomCurve3(path.map(p=>v(...p)))
   const pos=[],idx=[],sides=8
   const steps=path.length*4

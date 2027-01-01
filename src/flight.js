@@ -3,10 +3,20 @@ import { solidWorld } from './collisions.js'
 import { mosquito } from './mosquito.js'
 import { surfaceWalker } from './surface.js'
 
-export function flight(camera,canvas,scene,person,keyboard,scenery,meal,onReset) {
+export function flight(camera,canvas,scene,person,keyboard,scenery,chair,guest,meal,onReset) {
   const {insect,animate,flatten}=mosquito(scene)
-  const solids=solidWorld(scenery)
-  const walker=surfaceWalker(person,keyboard,solids)
+  const forest=solidWorld(scenery)
+  // Only the chair needs a new triangle index after a fall or replay.
+  let seat
+  const solids={
+    slide(start,travel,velocity){
+      forest.slide(start,travel,velocity)
+      seat.slide(start,travel,velocity)
+    },
+    blocked(a,b){return forest.blocked(a,b) || seat.blocked(a,b)},
+    cameraDistance(p,dir,d){return seat.cameraDistance(p,dir,forest.cameraDistance(p,dir,d))}
+  }
+  const walker=surfaceWalker(person,keyboard,solids,guest)
   const pilot=new T.Object3D()
   pilot.rotation.order='YXZ'
   const position=insect.position
@@ -19,14 +29,14 @@ export function flight(camera,canvas,scene,person,keyboard,scenery,meal,onReset)
   const descend=actions.querySelector('[data-key="ShiftLeft"]')
   function mode(landed){
     camera.userData.landed=landed
-    camera.userData.onPianist=walker.onPianist
+    camera.userData.target=walker.target
     document.querySelector('#movement').textContent=landed?'Crawl':'Fly'
     document.querySelector('#lift').textContent=landed?'Take off':'Up'
     document.querySelector('#descend').hidden=landed
     actions.classList.toggle('landed',landed)
     if(landed)releaseControl(descend)
     descend.hidden=landed
-    meal.contact(walker.onPianist)
+    meal.contact(walker.target)
     document.querySelector('[data-key="Space"]').setAttribute('aria-label',landed?'Take off':'Ascend')
   }
   const held=new Set()
@@ -36,6 +46,10 @@ export function flight(camera,canvas,scene,person,keyboard,scenery,meal,onReset)
     clearInputs()
     onReset()
     meal.reset()
+    launchFromStart()
+  }
+  function launchFromStart(){
+    seat=solidWorld(chair)
     danger=pullback=0
     zoom=1
     insect.scale.setScalar(.001)
@@ -44,9 +58,12 @@ export function flight(camera,canvas,scene,person,keyboard,scenery,meal,onReset)
     mode(false)
     launch=0
     armLength=.05
-    position.set(1.77,1.76,1.11)
+    const seekGuest=meal.dead('pianist')
+    if(seekGuest)position.set(.56,1.58,1.24)
+    else position.set(1.77,1.76,1.11)
     camera.position.copy(position)
-    camera.lookAt(.035,.91,-.23)
+    if(seekGuest)camera.lookAt(-1.08,1.28,.38)
+    else camera.lookAt(.035,.91,-.23)
     pilot.quaternion.copy(camera.quaternion)
     insect.quaternion.copy(pilot.quaternion)
     velocity.setScalar(0)
@@ -193,7 +210,7 @@ export function flight(camera,canvas,scene,person,keyboard,scenery,meal,onReset)
     flatten(meal.fill)
   }
   function update(dt){
-    if(meal.won){
+    if(meal.fallen){
       position.y+=dt*.26
       position.z+=dt*.14
       animate(dt,false,.3,0,meal)
@@ -205,10 +222,13 @@ export function flight(camera,canvas,scene,person,keyboard,scenery,meal,onReset)
     clock+=dt
     person.updateMatrixWorld()
     keyboard.updateMatrixWorld()
-    const nearby=position.distanceToSquared(center)<1.7
+    guest.updateMatrixWorld()
+    const range=Math.min(position.distanceTo(center),
+      Math.hypot(position.x-guest.position.x,Math.max(0,position.y-1.7),position.z-guest.position.z))
+    const nearby=range<1.38 || meal.dead('hoodie') && position.distanceToSquared(guest.position)<5 ||
+      meal.dead('pianist') && position.distanceToSquared(center)<5
     let speed=0
     if(!walker.attached){
-      const range=position.distanceTo(center)
       const cruise=T.MathUtils.smoothstep(range,.31,1.32)
       move.set(dx,0,dz).applyQuaternion(pilot.quaternion)
       move.y+=held.has('Space')-(held.has('ShiftLeft')||held.has('ShiftRight'))
@@ -234,7 +254,7 @@ export function flight(camera,canvas,scene,person,keyboard,scenery,meal,onReset)
     }
     if(walker.attached){
       speed=meal.active?walker.crawl(0,0,dt):walker.crawl(dx,dz,dt)
-      if(camera.userData.onPianist!==walker.onPianist)mode(true)
+      if(camera.userData.target!==walker.target)mode(true)
       const {normal,forward,point}=walker
       position.copy(point).addScaledVector(normal,.00206)
       right.crossVectors(forward,normal)
@@ -245,11 +265,11 @@ export function flight(camera,canvas,scene,person,keyboard,scenery,meal,onReset)
     }
     meal.update(dt)
     animate(dt,walker.attached,speed,dx,meal)
-    if(meal.won){
+    if(meal.fallen){
       clearInputs()
       walker.release()
       mode(false)
-      if(locked())document.exitPointerLock()
+      if(meal.won && locked())document.exitPointerLock()
       return
     }
 
@@ -267,5 +287,5 @@ export function flight(camera,canvas,scene,person,keyboard,scenery,meal,onReset)
     armLength=Math.min(room,T.MathUtils.damp(armLength,room,12,dt))
     camera.position.copy(position).addScaledVector(offset,armLength)
   }
-  return {update,walker,insect,crush,warn(active){danger=active?1:0}}
+  return {update,walker,insect,crush,launchFromStart,warn(active){danger=active?1:0}}
 }

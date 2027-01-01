@@ -2,12 +2,17 @@ import * as T from 'three'
 
 // Anchor to an actual triangle on the animated pianist. Reconstruct its world
 // position and normal each frame, including the stretching forearm transforms.
-export function surfaceWalker(person,keyboard,solids) {
+export function surfaceWalker(person,keyboard,solids,guest) {
   const surfaces=[]
   person.traverse(m=>{
     if(m.isMesh && !m.material.transparent && !m.material.map)surfaces.push(m)
   })
-  const body=new Set(surfaces)
+  const owners=new Map(surfaces.map(m=>[m,'pianist']))
+  guest.traverse(m=>{
+    if(!m.isMesh || m.material.transparent)return
+    owners.set(m,'hoodie')
+    surfaces.push(m)
+  })
   keyboard.traverse(m=>{
     if(m.isMesh && !m.material.transparent)surfaces.push(m)
   })
@@ -117,7 +122,7 @@ export function surfaceWalker(person,keyboard,solids) {
     get landing(){return landing},
     ignore(meshes){ignored=meshes},
     get attached(){return !!anchor},
-    get onPianist(){return body.has(anchor)},
+    get target(){return owners.get(anchor) ?? null},
     release(){anchor=null},
     cameraDistance(from,back,distance){
       const hit=cast(from,back,distance)

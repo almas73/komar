@@ -24,7 +24,12 @@
   </header>
   <div id="blood-hud">
     <div id="blood" role="meter" aria-label="Blood" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-      <svg viewBox="0 0 20 26" aria-hidden="true"><path fill="#ff424d" d="M10 1C8 7 1.5 11 1.5 17a8.5 8.5 0 0 0 17 0C18.5 11 12 7 10 1Z"/><path d="M5 16q-1 4 3 5" stroke="#ffd1c3" stroke-width="1.7" stroke-linecap="round" fill="none"/></svg>
+      <div class="targets">
+        <div data-target="pianist"><span>Pianist</span>
+        <svg viewBox="0 0 20 26" aria-hidden="true"><path fill="#ff424d" d="M10 1C8 7 1.5 11 1.5 17a8.5 8.5 0 0 0 17 0C18.5 11 12 7 10 1Z"/><path d="M5 16q-1 4 3 5" stroke="#ffd1c3" stroke-width="1.7" stroke-linecap="round" fill="none"/></svg>
+        </div>
+        <div data-target="hoodie"><span>Hoodie</span></div>
+      </div>
       <div class="blood-track"><div class="blood-fill"></div></div>
       <output>0%</output>
     </div>

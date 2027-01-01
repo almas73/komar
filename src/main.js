@@ -4,6 +4,7 @@ import { ending } from './ending.js'
 import { sound } from './sound.js'
 import * as T from 'three'
 import { forest, elevation } from './forest.js'
+import { hoodie } from './hoodie.js'
 import { pianist } from './pianist.js'
 import { piano, camp } from './gear.js'
 import { flight } from './flight.js'
@@ -82,14 +83,19 @@ const person=new T.Group()
 scene.add(scenery,keyboard,person)
 forest(scenery,touch)
 const chair=camp(scenery)
+scene.attach(chair)
 const keys=piano(keyboard,scenery)
 const {play,fall,arms}=pianist(person,keys,glow)
+const guest=hoodie(scene)
 const performanceAudio=sound(camera)
-const meal=feeding(performanceAudio.bite)
+const meal=feeding(id=>{if(id==='pianist')performanceAudio.bite()})
 let swat
-const player=flight(camera,canvas,scene,person,keyboard,scenery,meal,()=>swat?.reset())
-swat=swatting(arms,keys,player,meal,performanceAudio,camera)
-const finale=ending(camera,chair,keyboard,fall,performanceAudio)
+const finale=ending(camera,chair,keyboard,fall,performanceAudio,guest)
+const player=flight(camera,canvas,scene,person,keyboard,scenery,chair,guest.root,meal,()=>{
+  swat?.reset()
+  finale.reset()
+})
+swat=swatting(arms,keys,player,meal,performanceAudio,camera,guest)
 
 const flecks=[]
 for(let i=0;i<(touch?60:106);i++){
@@ -110,19 +116,25 @@ renderer.setAnimationLoop(now=>{
   const dt=Math.max(0,Math.min(.05,(now-previous)/1000))
   previous=now
   time+=dt
-  if(meal.won){
-    player.update(dt)
-    finale.update(dt)
-  }else{
-    finale.reset()
-    swat.update(dt)
-    if(!meal.lost){
-      const music=performanceAudio.update(time,swat.active)
-      if(!swat.active)play(time,music)
+  if(!meal.fallen)swat.update(dt)
+  if(!meal.lost){
+    if(!meal.dead('pianist')){
+      const paused=swat.attacker==='pianist'
+      const music=performanceAudio.update(time,paused)
+      if(!paused)play(time,music)
+    }
+    if(!meal.dead('hoodie') && swat.attacker!=='hoodie')guest.update(dt)
+    if(meal.fallen){
       player.update(dt)
-      if(meal.won){
+      if(finale.update(dt,meal.fallen,meal.won)){
+        meal.resume()
+        player.launchFromStart()
+      }
+    }else{
+      player.update(dt)
+      if(meal.fallen){
         swat.reset()
-        performanceAudio.stop()
+        if(meal.fallen==='pianist')performanceAudio.stop()
       }
     }
   }
