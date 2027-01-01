@@ -14,6 +14,7 @@ export function feeding(onBite) {
   const shortcut=document.querySelector('#bite')
   const pips=Array.from({length:tapsNeeded},()=>dots.appendChild(document.createElement('i')))
   const completed={pianist:0,hoodie:0}
+  const partial={pianist:0,hoodie:0}
   const rows=[...meter.querySelectorAll('[data-target]')]
   const drop=meter.querySelector('svg')
   for(const row of rows){
@@ -48,12 +49,14 @@ export function feeding(onBite) {
     bar.style.transform='scaleX('+fill+')'
   }
   function contact(id){
+    if(phase==='feeding'){
+      partial[target]=fill
+      phase='ready'
+    }
     target=dead(id)?null:id
     taps=stab=0
-    if(phase==='feeding'){
-      phase='ready'
-      fill=0
-    }
+    // Keep the belly visible in flight. Only switch progress on a live target.
+    if(target && phase==='ready')fill=partial[target]
     refresh()
   }
   function takeOff(){
@@ -81,6 +84,7 @@ export function feeding(onBite) {
     if(phase==='feeding'){
       fill=Math.min(1,fill+dt/secondsPerMeal)
       if(fill===1){
+        partial[target]=0
         completed[target]++
         phase='full'
         if(dead(target))fallen=target
@@ -89,7 +93,10 @@ export function feeding(onBite) {
     }else if(phase==='digesting'){
       remaining=Math.max(0,remaining-dt)
       fill=remaining/digestionSeconds
-      if(!remaining)phase='ready'
+      if(!remaining){
+        phase='ready'
+        fill=partial[target] ?? 0
+      }
       refresh()
     }else if(taps && performance.now()>deadline){
       taps=0
@@ -98,6 +105,7 @@ export function feeding(onBite) {
   }
   function reset(){
     fill=completed.pianist=completed.hoodie=remaining=0
+    partial.pianist=partial.hoodie=0
     fallen=null
     phase='ready'
     contact(null)
