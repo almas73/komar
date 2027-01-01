@@ -3,7 +3,8 @@ import { feeding } from './feeding.js'
 import { ending } from './ending.js'
 import { sound } from './sound.js'
 import * as T from 'three'
-import { forest, elevation } from './forest.js'
+import { forest } from './forest.js'
+import { fireflies } from './fireflies.js'
 import { hoodie } from './hoodie.js'
 import { pianist } from './pianist.js'
 import { piano, camp } from './gear.js'
@@ -26,18 +27,39 @@ const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-
 renderer.toneMapping=T.LinearToneMapping
 renderer.toneMappingExposure=.76
 renderer.shadowMap.enabled=true
+renderer.shadowMap.autoUpdate=false
 renderer.shadowMap.type=T.PCFShadowMap
 const scene=new T.Scene()
 scene.background=new T.Color(0x152d43)
 scene.fog=new T.FogExp2(0x1c3d55,.093)
 const camera=new T.PerspectiveCamera(54,1,.0008,68)
 let width=0,height=0,resizeFrame=0
+let renderScale=1,frameCount=0,frameTime=0,fastWindows=0
+// Adjust only the 3D buffer, never the HUD or input coordinates. Wait for a
+// sustained slowdown, and require more headroom before increasing resolution.
+function adaptResolution(ms){
+  if(ms<=0 || ms>150 || meal.over || swat.attacker)return
+  frameCount++
+  frameTime+=ms
+  if(frameTime<1800)return
+  const average=frameTime/frameCount
+  frameTime=frameCount=0
+  fastWindows=average<17.6?fastWindows+1:0
+  let next=renderScale
+  if(average>22.5)next=Math.max(.7,renderScale-.15)
+  else if(fastWindows>=4)next=Math.min(1,renderScale+.075)
+  if(next!==renderScale){
+    renderScale=next
+    fastWindows=0
+    queueResize()
+  }
+}
 function resize(){
   resizeFrame=0
   const w=Math.round(window.visualViewport?.width || innerWidth)
   const h=Math.round(window.visualViewport?.height || innerHeight)
   if(w<=0 || h<=0)return
-  const ratio=Math.min(devicePixelRatio||1,1.65,2200/Math.max(w,h),touch?Math.sqrt(1100000/(w*h)):Infinity)
+  const ratio=renderScale*Math.min(devicePixelRatio||1,1.65,2200/Math.max(w,h),touch?Math.sqrt(1100000/(w*h)):Infinity)
   if(w===width && h===height && ratio===renderer.getPixelRatio())return
   width=w
   height=h
@@ -46,8 +68,7 @@ function resize(){
   camera.aspect=w/h
   camera.fov=Math.max(54,2*Math.atan(.47/camera.aspect)*180/Math.PI)
   camera.updateProjectionMatrix()
-  if(renderer.getPixelRatio()!==ratio)renderer.setPixelRatio(ratio)
-  renderer.setSize(w,h,false)
+  renderer.setDrawingBufferSize(w,h,ratio)
 }
 function queueResize(){
   if(!resizeFrame)resizeFrame=requestAnimationFrame(resize)
@@ -84,7 +105,7 @@ scene.add(scenery,keyboard,person)
 forest(scenery,touch)
 const chair=camp(scenery)
 scene.attach(chair)
-const keys=piano(keyboard,scenery)
+const {keys,syncKeys}=piano(keyboard,scenery)
 const {play,fall,arms}=pianist(person,keys,glow)
 const guest=hoodie(scene)
 const performanceAudio=sound(camera)
@@ -97,24 +118,18 @@ const player=flight(camera,canvas,scene,person,keyboard,scenery,chair,guest.root
 })
 swat=swatting(arms,keys,player,meal,performanceAudio,camera,guest)
 
-const flecks=[]
-for(let i=0;i<(touch?60:106);i++){
-  const angle=i*7.86+Math.sin(i), d=1.7+11*(i*.618%1)
-  const x=Math.cos(angle)*d,z=Math.sin(angle)*d
-  const y=elevation(x,z)+.32+2.8*(i*.837%1)
-  const light=new T.Sprite(new T.SpriteMaterial({map:glow,color:0xffcf60,depthWrite:false,blending:T.AdditiveBlending}))
-  const size=.055+.013*(i%6)
-  light.scale.setScalar(size)
-  const core=new T.Sprite(light.material.clone())
-  core.scale.setScalar(.24)
-  light.add(core)
-  scene.add(light)
-  flecks.push({x,y,z,light,core})
-}
-let time=0,previous=performance.now()
+const updateFireflies=fireflies(scene,glow,touch?60:106)
+let time=0,previous=performance.now(),nextShadow=0
+document.addEventListener('visibilitychange',()=>{
+  previous=performance.now()
+  frameTime=frameCount=fastWindows=nextShadow=0
+})
 renderer.setAnimationLoop(now=>{
-  const dt=Math.max(0,Math.min(.05,(now-previous)/1000))
+  if(document.hidden)return
+  const ms=now-previous
+  const dt=Math.max(0,Math.min(.05,ms/1000))
   previous=now
+  adaptResolution(ms)
   time+=dt
   if(!meal.fallen)swat.update(dt)
   if(!meal.lost){
@@ -138,10 +153,13 @@ renderer.setAnimationLoop(now=>{
       }
     }
   }
-  flecks.forEach(({x,y,z,light,core},i)=>{
-    light.position.set(x+.22*Math.sin(.41*time+i),y+.13*Math.cos(.79*time+i*3.1),z+.23*Math.sin(time*.48+i*4))
-    light.material.opacity=.35+.34*Math.sin(i+time*(.8+i%3*.38))
-    core.material.opacity=light.material.opacity*2
-  })
+  updateFireflies(time)
+  syncKeys()
+  // Moonlight is fixed in world space. Refresh shadows at 30 Hz except
+  // during fast arm movements and falls, when every pose matters.
+  if(now>=nextShadow || swat.attacker || meal.fallen){
+    renderer.shadowMap.needsUpdate=true
+    nextShadow=now+31
+  }
   renderer.render(scene,camera)
 })

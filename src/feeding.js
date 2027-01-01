@@ -20,11 +20,22 @@ export function feeding(onBite) {
   let fill=0,remaining=0,stab=0
   let target=null,fallen=null,phase='ready'
   const dead=id=>completed[id]===meals
+  let shownPercent=-1,shownSeconds=0
+  function updateFill(){
+    bar.style.transform='scaleX('+fill+')'
+    const percent=Math.floor(fill*100)
+    if(percent===shownPercent)return
+    shownPercent=percent
+    amount.textContent=percent+'%'
+    meter.setAttribute('aria-valuenow',percent)
+    meter.setAttribute('aria-valuetext',percent+'% full, Kirill '+completed.pianist+'/3, Iskander '+completed.hoodie+'/3')
+  }
   function refresh(){
+    shownSeconds=Math.ceil(remaining)
     const available=target && phase==='ready'
     button.hidden=shortcut.hidden=!available
     hint.hidden=phase==='lost' || !!fallen || (!target && phase==='ready')
-    label.textContent=phase==='digesting'?'Digesting · '+Math.ceil(remaining)+'s':
+    label.textContent=phase==='digesting'?'Digesting · '+shownSeconds+'s':
       phase==='full'?'Full · Take off':phase==='feeding'?'Feeding':'Bite'
     for(const row of rows){
       const id=row.dataset.target
@@ -37,11 +48,8 @@ export function feeding(onBite) {
     }
     meter.classList.toggle('drinking',phase==='feeding')
     meter.classList.toggle('full',fill===1)
-    const percent=Math.floor(fill*100)
-    amount.textContent=percent+'%'
-    meter.setAttribute('aria-valuenow',percent)
-    meter.setAttribute('aria-valuetext',percent+'% full, Kirill '+completed.pianist+'/3, Iskander '+completed.hoodie+'/3')
-    bar.style.transform='scaleX('+fill+')'
+    shownPercent=-1
+    updateFill()
   }
   function contact(id){
     if(phase==='feeding'){
@@ -76,8 +84,8 @@ export function feeding(onBite) {
         completed[target]++
         phase='full'
         if(dead(target))fallen=target
-      }
-      refresh()
+        refresh()
+      }else updateFill()
     }else if(phase==='digesting'){
       remaining=Math.max(0,remaining-dt)
       fill=remaining/digestionSeconds
@@ -85,7 +93,8 @@ export function feeding(onBite) {
         phase='ready'
         fill=partial[target] ?? 0
       }
-      refresh()
+      if(Math.ceil(remaining)!==shownSeconds)refresh()
+      else updateFill()
     }
   }
   function reset(){

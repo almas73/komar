@@ -165,6 +165,7 @@ function arm(scene,s) {
     rod(digit,skin,[0,0,0],[0,-.006,length],.012,.009)
     rod(digit,skin,[0,-.006,length],tip,.009,.008)
     oval(digit,skin,...tip,.008,.009,.008,8)
+    batch(digit)
     fingers.push(digit)
   }
   const wrist=v(),start=v(...elbow),direction=v(),up=v(0,1,0)

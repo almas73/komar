@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { surfaceQuery } from './surfaceQuery.js'
 
 // Anchor to an actual triangle on the animated pianist. Reconstruct its world
 // position and normal each frame, including the stretching forearm transforms.
@@ -14,10 +15,9 @@ export function surfaceWalker(person,keyboard,solids,guest) {
     surfaces.push(m)
   })
   keyboard.traverse(m=>{
-    if(m.isMesh && !m.material.transparent)surfaces.push(m)
+    if(m.isMesh && !m.isInstancedMesh && !m.material.transparent)surfaces.push(m)
   })
-  const ray=new T.Raycaster()
-  const hits=[]
+  const nearest=surfaceQuery(surfaces)
   const normal=new T.Vector3(),point=new T.Vector3(),forward=new T.Vector3()
   const localPoint=new T.Vector3(),localNormal=new T.Vector3()
   const origin=new T.Vector3(),target=new T.Vector3(),dir=new T.Vector3()
@@ -33,11 +33,7 @@ export function surfaceWalker(person,keyboard,solids,guest) {
     return !solids.blocked(from,destination)
   }
   function cast(from,direction,range){
-    hits.length=0
-    ray.set(from,direction)
-    ray.far=range
-    ray.intersectObjects(surfaces,false,hits)
-    return ignored ? hits.find(hit=>!ignored.has(hit.object)) : hits[0]
+    return nearest(from,direction,range,ignored)
   }
   function follow(){
     previousNormal.copy(normal)

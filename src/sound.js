@@ -96,6 +96,7 @@ export function sound(camera) {
     mute.setAttribute('aria-label',muted?'Unmute sound':'Mute sound')
     if(muted){
       cancelFall()
+      lastVolume=0
       if(master)master.gain.setTargetAtTime(0,ctx.currentTime,.015)
     }
   }
@@ -141,6 +142,7 @@ export function sound(camera) {
     clip.start(start,offset,duration)
   }
   const state={event:null,now:0,talking:false}
+  let lastPan=NaN,lastVolume=NaN,lastPaused=false
   window.addEventListener('pagehide',quiet)
   if(import.meta.hot)import.meta.hot.dispose(()=>{
     quiet()
@@ -161,8 +163,16 @@ export function sound(camera) {
     const distance=Math.hypot(x,y-.88,z)
     const volume=1/Math.max(1,distance*.41)
     const yaw=camera.rotation.y
-    panner.pan.setTargetAtTime(.75*(z*Math.sin(yaw)-x*Math.cos(yaw))/Math.max(.5,distance),now,.05)
-    master.gain.setTargetAtTime(muted?0:volume*.83,now,.04)
+    const pan=.75*(z*Math.sin(yaw)-x*Math.cos(yaw))/Math.max(.5,distance)
+    const level=muted?0:volume*.83
+    if(!Number.isFinite(lastPan) || Math.abs(pan-lastPan)>.002){
+      panner.pan.setTargetAtTime(pan,now,.05)
+      lastPan=pan
+    }
+    if(!Number.isFinite(lastVolume) || Math.abs(level-lastVolume)>.001){
+      master.gain.setTargetAtTime(level,now,.04)
+      lastVolume=level
+    }
     const bitten=bite && now>=lineEnd
     if(bitten){
       bite=false
@@ -170,7 +180,10 @@ export function sound(camera) {
       lastBiteLine=choices[Math.floor(Math.random()*choices.length)]
       mutter(-1,now)
     }
-    pianoGain.gain.setTargetAtTime(paused?0:1,now,.045)
+    if(paused!==lastPaused){
+      pianoGain.gain.setTargetAtTime(paused?0:1,now,.045)
+      lastPaused=paused
+    }
     const event=paused?null:step(now,bitten?lastBiteLine.duration+.65:0)
     if(event){
       if(event.bass){
@@ -191,7 +204,8 @@ export function sound(camera) {
     state.event=event
     state.now=now
     state.talking=line!==null && now>=lineAt && now<lineEnd
-    caption.hidden=!state.talking || spoken || now<lineAt+.18 || muted || distance>7
+    const hide=!state.talking || spoken || now<lineAt+.18 || muted || distance>7
+    if(caption.hidden!==hide)caption.hidden=hide
     if(!caption.hidden && caption.textContent!==line.text)caption.textContent=line.text
     return state
   }
@@ -201,6 +215,7 @@ export function sound(camera) {
     line=null
     lineEnd=0
     caption.hidden=true
+    lastVolume=0
     if(ctx)master.gain.setTargetAtTime(0,ctx.currentTime,.09)
   }
   function impact(){

@@ -13,14 +13,37 @@ export function piano(scene,scenery) {
   box(p,casing,0,.673,.374,1.408,.104,.342,.022)
   box(p,rubber,0,.698,.232,1.35,.029,.075,.005)
   box(p,casing,0,.723,.47,1.4,.052,.153,.012)
-  const keys=[]
+  // Keep per-key transforms for the fingers and mosquito. The renderer needs
+  // only one shared geometry and one instance buffer for each key shape.
+  const keys=[],banks=[]
+  function bank(count,color,y,z,w,h,d,r){
+    const key=box(instrument,color,0,y,z,w,h,d,r)
+    key.visible=false
+    const mesh=new T.InstancedMesh(key.geometry,key.material,count)
+    mesh.castShadow=mesh.receiveShadow=true
+    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    instrument.add(mesh)
+    const members=[]
+    banks.push({mesh,members})
+    return x=>{
+      const proxy=members.length?key.clone():key
+      proxy.position.x=x
+      proxy.userData.rest=y
+      proxy.userData.until=-1
+      if(members.length)instrument.add(proxy)
+      proxy.updateMatrix()
+      mesh.setMatrixAt(members.length,proxy.matrix)
+      members.push(proxy)
+      keys.push(proxy)
+    }
+  }
+  const white=bank(52,0xf5eedf,.724,.316,.0234-.0009,.032,.165,.0018)
+  const black=bank(36,0x10111a,.751,.344,.0132,.029,.098,.002)
   const dx=.0234
   for(let i=0;i<52;i++){
     const x=(25.5-i)*dx
-    const key=box(p,0xf5eedf,x,.724,.316,dx-.0009,.032,.165,.0018)
-    keys.push(key)
-    if(i<51 && ![1,4].includes(i%7))
-      keys.push(box(p,0x10111a,x-dx/2,.751,.344,.0132,.029,.098,.002))
+    white(x)
+    if(i<51 && i%7!==1 && i%7!==4)black(x-dx/2)
   }
   for(const s of [-1,1]){
     box(p,casing,s*.653,.729,.297,.089,.048,.203,.009)
@@ -49,11 +72,19 @@ export function piano(scene,scenery) {
     ctx.textAlign='center';ctx.fillText('K O M A R',256,74)
   })
   mesh(p,new T.PlaneGeometry(.189,.033),new T.MeshStandardMaterial({map:logo,transparent:true}),-.51,.69,.5455)
-  // Keep moving keys in the same tilted coordinate system as the case.
-  for(const key of keys){
-    key.userData.rest=key.position.y
-    key.userData.until=-1
-    instrument.add(key)
+  function syncKeys(){
+    for(const {mesh,members} of banks){
+      const buffer=mesh.instanceMatrix
+      let changed=false
+      for(let i=0;i<members.length;i++){
+        const y=members[i].position.y
+        if(members[i].userData.drawnY===y)continue
+        members[i].userData.drawnY=y
+        buffer.array[i*16+13]=y
+        changed=true
+      }
+      if(changed)buffer.needsUpdate=true
+    }
   }
   batch(p)
   const pedal=group(scenery)
@@ -61,7 +92,7 @@ export function piano(scene,scenery) {
   box(pedal,rubber,-.13,.018,.29,.075,.035,.156,.01)
   box(pedal,silver,-.13,.039,.291,.051,.012,.121,.004).rotation.x=-.085
   batch(pedal)
-  return keys
+  return {keys,syncKeys}
 }
 
 export function camp(scene) {

@@ -9,26 +9,56 @@ export function elevation(x,z){
   return clamp((r-1.55)/4,0,1)*hill+max(0,r-8)*.075+.018*sin(13*x)*sin(8*z)*min(1,max(0,r-1.5))
 }
 
-// Build foliage directly as vertex-colored triangles, without per-blade draw calls.
+// Group nearby triangles for frustum culling. Keep high canopy separate so
+// looking down at the keys can skip the treetops even within the same tile.
 class Facets {
-  positions=[]
-  colors=[]
-  tri(a,b,c,col,light=1,bLight=light,cLight=light) {
-    this.positions.push(a.x,a.y,a.z,b.x,b.y,b.z,c.x,c.y,c.z)
-    for(const k of [light,bLight,cLight])this.colors.push(col.r*k,col.g*k,col.b*k)
+  constructor(tileSize=0){
+    this.tileSize=tileSize
+    this.tiles=new Map()
   }
-  draw(scene,shadow=false) {
-    const geo=new T.BufferGeometry()
-    geo.setAttribute('position',new T.Float32BufferAttribute(this.positions,3))
-    geo.setAttribute('color',new T.Float32BufferAttribute(this.colors,3))
-    geo.computeVertexNormals()
+  tri(a,b,c,col,light=1,bLight=light,cLight=light){
+    const size=this.tileSize
+    const id=size ? Math.floor(a.x/size)+64*Math.floor(a.z/size)+(a.y>6?4096:0) : 0
+    let tile=this.tiles.get(id)
+    if(!tile){
+      tile={used:0,positions:new Float32Array(9216),colors:new Uint16Array(9216)}
+      this.tiles.set(id,tile)
+    }
+    const i=tile.used
+    if(i===tile.positions.length){
+      const positions=new Float32Array(i*2), colors=new Uint16Array(i*2)
+      positions.set(tile.positions)
+      colors.set(tile.colors)
+      tile.positions=positions
+      tile.colors=colors
+    }
+    const p=tile.positions
+    p[i]=a.x; p[i+1]=a.y; p[i+2]=a.z
+    p[i+3]=b.x; p[i+4]=b.y; p[i+5]=b.z
+    p[i+6]=c.x; p[i+7]=c.y; p[i+8]=c.z
+    for(let j=0;j<9;j+=3){
+      const scale=65535*(j===0?light:j===3?bLight:cLight)
+      tile.colors[i+j]=Math.round(col.r*scale)
+      tile.colors[i+j+1]=Math.round(col.g*scale)
+      tile.colors[i+j+2]=Math.round(col.b*scale)
+    }
+    tile.used+=9
+  }
+  draw(scene,shadow=false){
     const material=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
-    const mesh=new T.Mesh(geo,material)
-    mesh.receiveShadow=true
-    mesh.castShadow=shadow
-    scene.add(mesh)
-    this.positions=this.colors=null
-    return mesh
+    for(const tile of this.tiles.values()){
+      const geo=new T.BufferGeometry()
+      geo.setAttribute('position',new T.BufferAttribute(tile.positions.subarray(0,tile.used),3))
+      geo.setAttribute('color',new T.BufferAttribute(tile.colors.subarray(0,tile.used),3,true))
+      geo.computeVertexNormals()
+      geo.computeBoundingBox()
+      geo.computeBoundingSphere()
+      const mesh=new T.Mesh(geo,material)
+      mesh.receiveShadow=true
+      mesh.castShadow=shadow
+      scene.add(mesh)
+    }
+    this.tiles.clear()
   }
 }
 
@@ -49,7 +79,7 @@ export function forest(scene,mobile=false){
   const stones=colors([0x636260,0x575052,0x4c4746,0x393b3f])
   const earth=colors([0x584535,0x624c3c,0x514331,0x5b4a3c])
   const litter=colors([0x916434,0x987744,0x754229,0x934727,0xb88846,0x783d23])
-  const ground=new Facets(),trees=new Facets(),understory=new Facets(),crowns=new Facets()
+  const ground=new Facets(),trees=new Facets(7),understory=new Facets(5.5),crowns=new Facets(10)
   const grid=i=>Math.sign(i)*(.133*Math.abs(i)+.000019*Math.abs(i)**3.5)
   let last
   for(let i=-60;i<=60;i++){
@@ -88,18 +118,18 @@ export function forest(scene,mobile=false){
     }
   }
   const rockGeo=new T.DodecahedronGeometry(1,0).attributes.position
+  const shape=new T.Matrix4(),rotation=new T.Euler()
+  const corners=[v(),v(),v()]
   function rock(dest,p,w,h,d,col,mossy=false){
-    const a=rand(0,tau),b=rand(-.35,.35)
-    const pts=[]
-    for(let i=0;i<rockGeo.count;i++) {
-      const pt=v().fromBufferAttribute(rockGeo,i)
-      pt.x*=w;pt.y*=h;pt.z*=d
-      pt.applyAxisAngle(v(1,0,0),b).applyAxisAngle(v(0,1,0),a).add(p)
-      pts.push(pt)
-      if(i%3===2) {
-        const onTop=mossy && (pt.y+pts[i-1].y+pts[i-2].y)/3>p.y+.35*h
-        dest.tri(pts[i-2],pts[i-1],pt,onTop?pick(moss):col,rand(.73,1.16))
+    const yaw=rand(0,tau),pitch=rand(-.35,.35)
+    shape.makeRotationFromEuler(rotation.set(pitch,yaw,0,'YXZ')).setPosition(p)
+    for(let i=0;i<rockGeo.count;i+=3){
+      for(let j=0;j<3;j++){
+        const pt=corners[j].fromBufferAttribute(rockGeo,i+j)
+        pt.set(pt.x*w,pt.y*h,pt.z*d).applyMatrix4(shape)
       }
+      const onTop=mossy && (corners[0].y+corners[1].y+corners[2].y)/3>p.y+.35*h
+      dest.tri(corners[0],corners[1],corners[2],onTop?pick(moss):col,rand(.73,1.16))
     }
   }
   function tree(p,r,height,near){

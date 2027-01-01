@@ -5,10 +5,16 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 export const v = (x,y,z) => new T.Vector3(x,y,z)
 export const tau = Math.PI * 2
 const paints = new Map()
+const plainPaints=new WeakSet()
+const solidColors=new T.MeshStandardMaterial({roughness:.84,flatShading:true,vertexColors:true})
 export function paint(color, roughness=.84, metalness=0) {
   if (color.isMaterial) return color
   const key = [color,roughness,metalness].join()
-  if (!paints.has(key)) paints.set(key,new T.MeshStandardMaterial({color,roughness,metalness, flatShading:true}))
+  if (!paints.has(key)){
+    const material=new T.MeshStandardMaterial({color,roughness,metalness,flatShading:true})
+    if(roughness===.84 && metalness===0)plainPaints.add(material)
+    paints.set(key,material)
+  }
   return paints.get(key)
 }
 export function group(parent,x=0,y=0,z=0) {
@@ -86,8 +92,16 @@ export function batch(root) {
     const geo=o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()
     geo.applyMatrix4(new T.Matrix4().multiplyMatrices(inv,o.matrixWorld))
     if(!o.material.map) geo.deleteAttribute('uv')
-    if(!sets.has(o.material)) sets.set(o.material,[])
-    sets.get(o.material).push(geo)
+    // Different colors can share a draw call when their surface finish matches.
+    let material=o.material
+    if(plainPaints.has(material)){
+      const colors=new Float32Array(geo.attributes.position.count*3)
+      for(let i=0;i<colors.length;i+=3)material.color.toArray(colors,i)
+      geo.setAttribute('color',new T.BufferAttribute(colors,3))
+      material=solidColors
+    }
+    if(!sets.has(material))sets.set(material,[])
+    sets.get(material).push(geo)
     o.geometry.dispose()
   })
   root.clear()

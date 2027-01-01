@@ -9,35 +9,56 @@ const radius=.0035
 
 export function solidWorld(root) {
   const cells=new Map()
-  const triangles=[]
   const triangle=new T.Triangle()
   const {a,b,c}=triangle
-  const bounds=new T.Box3(), sweep=new T.Box3()
+  const bounds=new T.Box3(),sweep=new T.Box3()
+  const playable=new T.Box3(new T.Vector3(-12.1,-Infinity,-12.1),new T.Vector3(12.1,10.1,12.1))
+  const identity=new T.Matrix4(),meshes=[]
+  let capacity=0
   root.updateWorldMatrix(true,true)
   root.traverse(m=>{
     if(!m.isMesh)return
+    const geo=m.geometry
+    if(!geo.boundingBox)geo.computeBoundingBox()
+    if(!bounds.copy(geo.boundingBox).applyMatrix4(m.matrixWorld).intersectsBox(playable))return
+    meshes.push(m)
+    capacity+=(geo.index?.count??geo.attributes.position.count)/3
+  })
+  // Pack directly into the final buffer. Avoid a second, growing JS array of
+  // millions of numbers and skip transforms for the world-space forest tiles.
+  const data=new Float32Array(capacity*15)
+  let offset=0
+  for(const m of meshes){
     const {index,attributes:{position}}=m.geometry
-    const vertex=(v,i)=>v.fromBufferAttribute(position,index?index.getX(i):i).applyMatrix4(m.matrixWorld)
+    const worldSpace=m.matrixWorld.equals(identity)
+    const vertex=(v,i)=>{
+      v.fromBufferAttribute(position,index?index.getX(i):i)
+      if(!worldSpace)v.applyMatrix4(m.matrixWorld)
+    }
     for(let i=0;i<(index?.count??position.count);i+=3){
       vertex(a,i)
       vertex(b,i+1)
       vertex(c,i+2)
-      bounds.setFromPoints([a,b,c])
+      bounds.min.copy(a).min(b).min(c)
+      bounds.max.copy(a).max(b).max(c)
+      if(!bounds.intersectsBox(playable))continue
       const {min,max}=bounds
-      if(min.y>10.1 || min.x>12.1 || min.z>12.1 || max.x< -12.1 || max.z< -12.1)continue
-      const offset=triangles.length
-      triangles.push(min.x,min.y,min.z,max.x,max.y,max.z,a.x,a.y,a.z,b.x,b.y,b.z,c.x,c.y,c.z)
+      min.toArray(data,offset)
+      max.toArray(data,offset+3)
+      a.toArray(data,offset+6)
+      b.toArray(data,offset+9)
+      c.toArray(data,offset+12)
       for(let x=cell(min.x);x<=cell(max.x);x++){
         for(let z=cell(min.z);z<=cell(max.z);z++){
           const key=id(x,z)
-          if(!cells.has(key))cells.set(key,[])
-          cells.get(key).push(offset)
+          let list=cells.get(key)
+          if(!list)cells.set(key,list=[])
+          list.push(offset)
         }
       }
+      offset+=15
     }
-  })
-  const data=new Float32Array(triangles)
-  triangles.length=0
+  }
   const candidates=new Set()
   function gather(start,end,padding){
     sweep.makeEmpty().expandByPoint(start).expandByPoint(end).expandByScalar(padding)
