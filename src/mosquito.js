@@ -56,6 +56,7 @@ export function mosquito(scene) {
     for(const end of [-.49,.11,.51]){
       wire(blade,vein,[[0,0,0],[2,0,-.28],[3.75,0,end*.82],[5.48,0,end]],.014)
     }
+    batch(blade)
     wings.push({wing,s})
     for(let i=0;i<3;i++){
       const leg=group(live,s*.42,-.22,(i-1)*.48)
