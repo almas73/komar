@@ -252,5 +252,5 @@ export function pianist(scene,keys,glow) {
       key.position.y=key.userData.rest-.005*press
     }
   }
-  return {play,fall:fallPose(body,head,neck,lower,[left,right],keys)}
+  return {play,arms:[left,right],fall:fallPose(body,head,neck,lower,[left,right],keys)}
 }

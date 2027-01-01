@@ -11,7 +11,7 @@ const generated=import.meta.glob('./audio/generated/*.wav',{eager:true,query:'?u
 const slices=[[0,2.13],[2.13,2.38],[4.51,2.99]]
 
 export function sound(camera) {
-  let ctx,master,panner,piano,voice,shoutSource,muted=false
+  let ctx,master,panner,piano,pianoGain,voice,shoutSource,muted=false
   let impactBuffer,impactSource
   const clips=new Map()
   const speech=russianSpeech()
@@ -48,7 +48,9 @@ export function sound(camera) {
       master.gain.value=0
       panner=ctx.createStereoPanner()
       panner.connect(master).connect(ctx.destination)
-      piano=makePiano(ctx,panner)
+      pianoGain=ctx.createGain()
+      pianoGain.connect(panner)
+      piano=makePiano(ctx,pianoGain)
       loadLines()
       impactBuffer=impactSound(ctx)
       if(voiceURL)fetch(voiceURL).then(r=>r.arrayBuffer()).then(data=>ctx.decodeAudioData(data))
@@ -100,12 +102,12 @@ export function sound(camera) {
     quiet()
     ctx?.close()
   })
-  function update(time){
+  function update(time,paused=false){
     state.event=null
     if(!ctx || ctx.state!=='running'){
       if(!started){
         state.now=time
-        state.event=silentPractice(time)
+        state.event=paused?null:silentPractice(time)
       }
       return state
     }
@@ -124,7 +126,8 @@ export function sound(camera) {
       lastBiteLine=choices[Math.floor(Math.random()*choices.length)]
       mutter(-1,now)
     }
-    const event=step(now,bitten?lastBiteLine.duration+.65:0)
+    pianoGain.gain.setTargetAtTime(paused?0:1,now,.045)
+    const event=paused?null:step(now,bitten?lastBiteLine.duration+.65:0)
     if(event){
       if(event.bass){
         piano(event.bass,.44,event.bassDuration)

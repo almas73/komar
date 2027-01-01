@@ -24,7 +24,7 @@ export function feeding(onBite) {
   function refresh(){
     const available=visible && phase==='ready'
     button.hidden=shortcut.hidden=!available
-    hint.hidden=phase==='won' || (!visible && phase==='ready')
+    hint.hidden=phase==='lost' || phase==='won' || (!visible && phase==='ready')
     label.textContent=phase==='digesting'?'Digesting · '+Math.ceil(remaining)+'s':
       phase==='full'?'Full · Take off':phase==='feeding'?'Feeding':'Bite'
     dots.hidden=!available
@@ -92,6 +92,9 @@ export function feeding(onBite) {
   }
   return {
     tap,contact,takeOff,update,reset,
+    kill(){phase='lost';taps=stab=0;refresh()},
+    get lost(){return phase==='lost'},
+    get over(){return phase==='lost' || phase==='won'},
     get active(){return phase==='feeding'},
     get won(){return phase==='won'},
     get fill(){return fill},

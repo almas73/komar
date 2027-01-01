@@ -1,3 +1,4 @@
+import { swatting } from './swat.js'
 import { feeding } from './feeding.js'
 import { ending } from './ending.js'
 import { sound } from './sound.js'
@@ -54,10 +55,13 @@ const person=new T.Group()
 scene.add(scenery,keyboard,person)
 forest(scenery)
 const chair=camp(scenery)
-const {play,fall}=pianist(person,piano(keyboard,scenery),glow)
+const keys=piano(keyboard,scenery)
+const {play,fall,arms}=pianist(person,keys,glow)
 const performanceAudio=sound(camera)
 const meal=feeding(performanceAudio.bite)
-const fly=flight(camera,canvas,scene,person,keyboard,scenery,meal)
+let swat
+const player=flight(camera,canvas,scene,person,keyboard,scenery,meal,()=>swat?.reset())
+swat=swatting(arms,keys,player,meal,performanceAudio,camera)
 const finale=ending(camera,chair,keyboard,fall,performanceAudio)
 
 const flecks=[]
@@ -79,14 +83,21 @@ renderer.setAnimationLoop(now=>{
   const dt=Math.max(0,Math.min(.05,(now-previous)/1000))
   previous=now
   time+=dt
-  if(!meal.won){
-    finale.reset()
-    play(time,performanceAudio.update(time))
-    fly(dt)
-    if(meal.won)performanceAudio.stop()
-  }else{
-    fly(dt)
+  if(meal.won){
+    player.update(dt)
     finale.update(dt)
+  }else{
+    finale.reset()
+    swat.update(dt)
+    if(!meal.lost){
+      const music=performanceAudio.update(time,swat.active)
+      if(!swat.active)play(time,music)
+      player.update(dt)
+      if(meal.won){
+        swat.reset()
+        performanceAudio.stop()
+      }
+    }
   }
   flecks.forEach(({x,y,z,light,core},i)=>{
     light.position.set(x+.22*Math.sin(.41*time+i),y+.13*Math.cos(.79*time+i*3.1),z+.23*Math.sin(time*.48+i*4))

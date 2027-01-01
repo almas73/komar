@@ -18,7 +18,7 @@ export function surfaceWalker(person,keyboard,solids) {
   const origin=new T.Vector3(),target=new T.Vector3(),dir=new T.Vector3()
   const previousNormal=new T.Vector3(),right=new T.Vector3()
   const normalMatrix=new T.Matrix3(),turn=new T.Quaternion()
-  let anchor=null
+  let anchor=null,ignored=null,landing=0
   const foot=new T.Vector3(),destination=new T.Vector3(),hitNormal=new T.Vector3()
   function canReach(hit,from){
     if(!hit)return false
@@ -32,7 +32,7 @@ export function surfaceWalker(person,keyboard,solids) {
     ray.set(from,direction)
     ray.far=range
     ray.intersectObjects(surfaces,false,hits)
-    return hits[0]
+    return ignored ? hits.find(hit=>!ignored.has(hit.object)) : hits[0]
   }
   function follow(){
     previousNormal.copy(normal)
@@ -62,6 +62,7 @@ export function surfaceWalker(person,keyboard,solids) {
       }
     }
     if(!canReach(hit,position))return false
+    landing++
     normal.setScalar(0)
     attach(hit)
     right.set(1,0,0).applyQuaternion(view).projectOnPlane(normal)
@@ -112,6 +113,9 @@ export function surfaceWalker(person,keyboard,solids) {
   }
   return {
     normal,forward,point,land,crawl,
+    get anchor(){return anchor},
+    get landing(){return landing},
+    ignore(meshes){ignored=meshes},
     get attached(){return !!anchor},
     get onPianist(){return body.has(anchor)},
     release(){anchor=null},
