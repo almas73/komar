@@ -1,3 +1,4 @@
+import { sound } from './sound.js'
 import * as T from 'three'
 import { forest, elevation } from './forest.js'
 import { pianist } from './pianist.js'
@@ -7,11 +8,13 @@ import { canvasMap } from './model.js'
 
 const canvas=document.querySelector('#world')
 const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
+renderer.toneMapping=T.LinearToneMapping
+renderer.toneMappingExposure=.76
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFShadowMap
 const scene=new T.Scene()
-scene.background=new T.Color(0x18334c)
-scene.fog=new T.FogExp2(0x214561,.093)
+scene.background=new T.Color(0x152d43)
+scene.fog=new T.FogExp2(0x1c3d55,.093)
 const camera=new T.PerspectiveCamera(44,1,.012,68)
 function resize(){
   camera.aspect=innerWidth/innerHeight
@@ -47,6 +50,7 @@ scene.add(fill)
 forest(scene)
 camp(scene)
 const play=pianist(scene,piano(scene),glow)
+const performanceAudio=sound(camera)
 
 const flecks=[]
 for(let i=0;i<106;i++){
@@ -68,7 +72,7 @@ renderer.setAnimationLoop(now=>{
   previous=now
   time+=dt
   fly(dt)
-  play(time)
+  play(time,performanceAudio(time))
   flecks.forEach(({x,y,z,light,core},i)=>{
     light.position.set(x+.22*Math.sin(.41*time+i),y+.13*Math.cos(.79*time+i*3.1),z+.23*Math.sin(time*.48+i*4))
     light.material.opacity=.35+.34*Math.sin(i+time*(.8+i%3*.38))

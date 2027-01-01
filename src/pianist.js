@@ -88,16 +88,16 @@ function sneakers(foot){
 }
 function legs(body){
   for(const s of [-1,1]){
-    const x=s*.147, z=s===1?.105:.145
-    rod(body,denim,[s*.111,.552,-.241],[x,.535,z],.115,.091,14)
-    oval(body,denim,x,.52,z,.094,.094,.1)
+    const x=s*.157, z=s===1?.165:.198
+    rod(body,denim,[s*.111,.53,-.25],[x,.556,z],.106,.091,14)
+    oval(body,denim,x,.552,z,.094,.094,.1)
     form(body,denim,[
       [.115,.064,.072,z-.028,x],[.15,.071,.076,z-.025,x],[.173,.065,.061,z-.025,x],
       [.205,.07,.072,z-.026,x],[.351,.084,.085,z-.032,x],[.423,.078,.079,z-.014,x],
-      [.446,.085,.091,z-.009,x],[.49,.091,.095,z,x],[.533,.09,.092,z,x]
+      [.446,.085,.091,z-.009,x],[.49,.091,.095,z,x],[.552,.09,.092,z,x]
     ],12)
     rod(body,cuff,[x,.114,z-.026],[x,.148,z-.026],.071,.073)
-    wire(body,0x41465a,[[s*.22,.535,-.21],[s*.236,.533,z],[s*.229,.369,z-.033],[s*.212,.164,z-.026]],.002)
+    wire(body,0x41465a,[[s*.22,.535,-.21],[s*.247,.55,z],[s*.239,.369,z-.033],[s*.222,.164,z-.026]],.002)
     const foot=group(body,x,.002,z-.041)
     foot.rotation.y=.18*s
     sneakers(foot)
@@ -117,7 +117,7 @@ function headModel(head) {
 function headlight(head,glow) {
   const light=new T.SpotLight(0xff2005,4.9,2.6,.85,.74,1.55)
   light.position.set(0,.02,.21)
-  light.target.position.set(0,-.345,.852)
+  light.target.position.set(0,-.29,.848)
   head.add(light,light.target)
   const spill=new T.PointLight(0xff1002,.44,.95,1.6)
   spill.position.set(0,.026,.219)
@@ -135,19 +135,19 @@ function headlight(head,glow) {
 
 function arm(scene,s) {
   const base=group(scene)
-  const elbow=[s*.283,.755,-.058]
-  const shoulder=[s*.185,1.022,-.173]
+  const elbow=[s*.273,.732,-.26]
+  const shoulder=[s*.185,.994,-.411]
   oval(base,tee,...shoulder,.092,.095,.097)
-  rod(base,tee,shoulder,[s*.263,.849,-.092],.095,.081,14)
-  rod(base,hem,[s*.26,.859,-.096],[s*.265,.839,-.09],.083,.082,14)
-  rod(base,skin,[s*.231,.92,-.136],elbow,.068,.054,14)
+  rod(base,tee,shoulder,[s*.243,.82,-.31],.095,.081,14)
+  rod(base,hem,[s*.24,.83,-.316],[s*.246,.81,-.304],.083,.082,14)
+  rod(base,skin,[s*.224,.88,-.345],elbow,.068,.054,14)
   oval(base,skin,...elbow,.055,.054,.055)
   batch(base)
-  const fore=rod(scene,skin,elbow,[s*.2,.812,.21],.055,.036,14)
+  const fore=rod(scene,skin,elbow,[s*.2,.831,-.034],.055,.036,14)
   const hand=group(scene)
   oval(hand,skin,0,.001,0,.037,.034,.042)
   oval(hand,skin,0,-.004,.05,.052,.03,.068)
-  hand.rotation.x=.168
+  hand.rotation.x=.113
   const fingers=[]
   for(let i=0;i<5;i++) {
     const thumb=i===0
@@ -161,21 +161,47 @@ function arm(scene,s) {
   }
   const wrist=v(),start=v(...elbow),direction=v(),up=v(0,1,0)
   const restLength=fore.geometry.parameters.height
-  return (time,keys)=>{
-    const beat=time*3.4+(s<0?.54:0)
-    const dx=.049*Math.sin(time*1.41+s)+.019*Math.cos(time*3+s)
-    wrist.set(s*.178+dx,.814+.003*Math.sin(beat*tau),.162+.009*Math.sin(beat*.8))
+  // The player faces +Z, so his left hand is on the +X side of the keyboard.
+  const bassHand=s>0
+  let targetX=bassHand?.292:.064, x=targetX, lastTime=0
+  const fingerNotes=Array(5).fill(null)
+  return (keys,{event,now,talking})=>{
+    const dt=Math.min(.1,Math.max(0,now-lastTime))
+    lastTime=now
+    function press(midi,index,hold){
+      const key=keys[midi-21]
+      key.userData.until=now+hold
+      fingerNotes[index]=key
+    }
+    if(bassHand && event?.bass){
+      press(event.bass,4,event.bassDuration*.87)
+      press(event.bass+12,0,event.bassDuration*.87)
+      targetX=(fingerNotes[4].position.x+fingerNotes[0].position.x)/2
+    }else if(!bassHand && event){
+      const finger=event.note<=57?0:event.note<=62?2:3
+      press(event.note,finger,.19)
+      targetX=keys[event.note-21].position.x+(finger-2)*.024
+      if(event.melody)press(event.melody,4,.66)
+    }
+    x+=(targetX-x)*(1-Math.exp(-25*dt))
+    const raised=talking && !bassHand ? .024 : 0
+    wrist.set(x,.821+raised,.177)
+    keys[0].parent.localToWorld(wrist)
     hand.position.copy(wrist)
     direction.subVectors(wrist,start)
     fore.scale.y=direction.length()/restLength
     fore.position.lerpVectors(start,wrist,.5)
     fore.quaternion.setFromUnitVectors(up,direction.normalize())
     fingers.forEach((digit,i)=>{
-      const phase=(beat+(s<0?i:4-i)*1.8)%3
-      const press=Math.max(0,Math.sin(phase*Math.PI))
-      digit.rotation.x=-.24+.34*press+(i===0?.17:0)
-      const index=Math.round((wrist.x+digit.position.x)/.0234+25.5)
-      keys[index].position.y=Math.min(keys[index].position.y,.724-.005*press)
+      const key=fingerNotes[i]
+      const amount=key ? T.MathUtils.clamp((key.userData.until-now)*16,0,1) : 0
+      const sharp=key?.userData.rest>.74
+      const offset=s*(i-2)*.021
+      const stretch=key ? key.position.x-x-offset : 0
+      const reach=amount*T.MathUtils.clamp(stretch,-.041,.041)
+      digit.rotation.y=reach/.071
+      digit.position.z=(i===0?.04:.084)+(sharp?.028:.002)*amount
+      digit.rotation.x=-.31+amount*(sharp?.23:.68)+(i===0?.17:0)
     })
   }
 }
@@ -183,26 +209,38 @@ function arm(scene,s) {
 export function pianist(scene,keys,glow) {
   const body=group(scene)
   legs(body)
-  oval(body,denim,0,.548,-.219,.227,.118,.164)
-  form(body,tee,[
+  oval(body,denim,0,.538,-.241,.227,.107,.164)
+  // Recline around the hips, leaving the head free to look down at the keys.
+  const hips=group(body,0,.55,-.235)
+  hips.rotation.x=-.50
+  const torso=group(hips,0,-.55,.235)
+  form(torso,tee,[
     [.561,.232,.172,-.221],[.589,.237,.177,-.219],[.623,.226,.169,-.203],
     [.668,.232,.161,-.203],[.734,.215,.146,-.202],[.863,.217,.146,-.18],
     [.941,.22,.152,-.167],[1.012,.242,.135,-.176],[1.065,.226,.111,-.187],
     [1.107,.115,.098,-.188],[1.114,.096,.091,-.187]
   ],24)
-  shirtPrint(body)
-  rod(body,skin,[0,1.066,-.189],[0,1.235,-.138],.086,.073,16)
-  oval(body,hem,0,1.103,-.178,.11,.022,.104)
+  shirtPrint(torso)
+  rod(body,skin,[0,1.04,-.443],[0,1.2,-.37],.086,.073,16)
+  oval(torso,hem,0,1.103,-.178,.11,.022,.104)
   batch(body)
-  const head=group(scene,0,1.254,-.123)
+  const head=group(scene,0,1.218,-.356)
   headModel(head)
   batch(head)
   headlight(head,glow)
   const left=arm(scene,-1), right=arm(scene,1)
-  return time=>{
-    head.rotation.set(.316+Math.sin(time*2.68)*.029,Math.sin(time*1.16)*.109,Math.sin(time*1.6)*.022,'YXZ')
-    for(const key of keys)key.position.y=.724
-    left(time,keys)
-    right(time,keys)
+  let reaction=0,lastBeat=0
+  return (time,music)=>{
+    if(music.now<lastBeat)for(const key of keys)key.userData.until=-1
+    lastBeat=music.now
+    reaction+=((music.talking?1:0)-reaction)*.12
+    head.rotation.set(.316+Math.sin(time*2.68)*.029-.11*reaction,
+      Math.sin(time*1.16)*.109+reaction*Math.sin(time*13)*.095,Math.sin(time*1.6)*.022,'YXZ')
+    left(keys,music)
+    right(keys,music)
+    for(const key of keys){
+      const press=T.MathUtils.clamp((key.userData.until-music.now)*16,0,1)
+      key.position.y=key.userData.rest-.005*press
+    }
   }
 }

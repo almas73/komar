@@ -5,35 +5,28 @@ const rubber=0x16161e, frame=paint(0x555761,.41,.63), silver=paint(0xcbced1,.33,
 const casing=paint(0x292933,.46,.15)
 
 export function piano(scene) {
-  const p=group(scene)
+  // The base of the case sits on the thighs, rising slightly towards the knees.
+  const lap=group(scene,0,.646,.177)
+  lap.rotation.x=-.055
+  const instrument=group(lap,0,-.621,-.374)
+  const p=group(instrument)
   box(p,casing,0,.673,.374,1.408,.104,.342,.022)
   box(p,rubber,0,.698,.232,1.35,.029,.075,.005)
   box(p,casing,0,.723,.47,1.4,.052,.153,.012)
   const keys=[]
   const dx=.0234
   for(let i=0;i<52;i++){
-    const x=(i-25.5)*dx
+    const x=(25.5-i)*dx
     const key=box(p,0xf5eedf,x,.724,.316,dx-.0009,.032,.165,.0018)
     keys.push(key)
     if(i<51 && ![1,4].includes(i%7))
-      box(p,0x10111a,x+dx/2,.751,.344,.0132,.029,.098,.002)
+      keys.push(box(p,0x10111a,x-dx/2,.751,.344,.0132,.029,.098,.002))
   }
   for(const s of [-1,1]){
     box(p,casing,s*.653,.729,.297,.089,.048,.203,.009)
     box(p,0x14161b,s*.511,.749,.466,.281,.004,.111,.006)
     for(let i=0;i<41;i++)box(p,0x373741,s*.511+(i-20)*.0066,.751,.466,.002,.002,.104)
-    for(const side of [-1,1]){
-      const z=.369+side*.122
-      rod(p,rubber,[s*.421,.029,z],[-s*.315,.607,z],.018)
-      rod(p,frame,[s*.421,.029,z],[-s*.315,.607,z],.012)
-    }
-    for(const [x,y] of [[.423,.026],[.313,.608]]){
-      rod(p,rubber,[s*x,y,.156],[s*x,y,.584],.019)
-      for(const z of [.142,.55])rod(p,0x090a10,[s*x,y,z],[s*x,y,z+.055],.025)
-    }
   }
-  rod(p,rubber,[0,.357,.211],[0,.357,.526],.04)
-  for(const z of [.21,.526])rod(p,silver,[0,.357,z-.005],[0,.357,z+.005],.015)
   box(p,0x8d1f24,0,.746,.396,1.225,.008,.005)
   for(const s of [-1,1]) {
     for(let i=0;i<8;i++){
@@ -50,22 +43,43 @@ export function piano(scene) {
     ctx.fillStyle='#142e45';ctx.font='bold 30px monospace';ctx.fillText('01 GRAND',12,40)
     ctx.font='20px monospace';ctx.fillText('88    •    STEREO',14,76)
   })
-  box(p,new T.MeshBasicMaterial({map:screen}),0,.756,.457,.125,.002,.05)
+  box(p,new T.MeshBasicMaterial({map:screen}),0,.756,.457,.125,.002,.05).rotation.y=Math.PI
   const logo=canvasMap(512,90,ctx=>{
     ctx.font='italic bold 76px Helvetica';ctx.fillStyle='#d5d5d7'
     ctx.textAlign='center';ctx.fillText('K O M A R',256,74)
   })
   mesh(p,new T.PlaneGeometry(.189,.033),new T.MeshStandardMaterial({map:logo,transparent:true}),-.51,.69,.5455)
-  wire(p,rubber,[[.51,.666,.544],[.53,.51,.586],[.39,.07,.543],[.277,.009,.453],[.08,.007,.424],[-.05,.006,.325],[-.131,.009,.32]],.004)
-  box(p,rubber,-.13,.018,.29,.075,.035,.156,.01)
-  box(p,silver,-.13,.039,.291,.051,.012,.121,.004).rotation.x=-.085
-  for(const key of keys)scene.attach(key)
+  // Keep moving keys in the same tilted coordinate system as the case.
+  for(const key of keys){
+    key.userData.rest=key.position.y
+    key.userData.until=-1
+    instrument.add(key)
+  }
   batch(p)
+  const pedal=group(scene)
+  wire(pedal,rubber,[[.51,.7,.345],[.53,.51,.423],[.39,.07,.48],[.277,.009,.453],[.08,.007,.424],[-.05,.006,.325],[-.131,.009,.32]],.004)
+  box(pedal,rubber,-.13,.018,.29,.075,.035,.156,.01)
+  box(pedal,silver,-.13,.039,.291,.051,.012,.121,.004).rotation.x=-.085
+  batch(pedal)
   return keys
 }
 
 export function camp(scene) {
   const g=group(scene)
+  // Unused X-stand a little beyond his shoes.
+  const stand=group(g,-.09,0,.93)
+  stand.rotation.y=-.12
+  for(const s of [-1,1]){
+    for(const z of [-.122,.122]){
+      rod(stand,rubber,[s*.421,.029,z],[-s*.315,.607,z],.018)
+    }
+    for(const [x,y] of [[.423,.026],[.313,.608]]){
+      rod(stand,rubber,[s*x,y,-.214],[s*x,y,.214],.019)
+      for(const z of [-.228,.18])rod(stand,0x090a10,[s*x,y,z],[s*x,y,z+.055],.025)
+    }
+  }
+  rod(stand,rubber,[0,.359,-.158],[0,.359,.158],.04)
+  for(const z of [-.158,.158])rod(stand,silver,[0,.359,z-.005],[0,.359,z+.005],.015)
   const chair=group(g,0,0,-.247)
   const fabric=0x22242b, seam=0x50515a
   for(const s of [-1,1]){

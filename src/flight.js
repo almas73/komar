@@ -6,8 +6,8 @@ export function flight(camera,canvas) {
   const stick=new T.Vector2(),move=new T.Vector3(),velocity=new T.Vector3()
   camera.rotation.order='YXZ'
   function reset(){
-    camera.position.set(2.13,1.53,1.81)
-    camera.lookAt(.005,.74,.055)
+    camera.position.set(2.03,1.98,1.28)
+    camera.lookAt(0,.68,.08)
     velocity.setScalar(0)
   }
   reset()
