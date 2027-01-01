@@ -1,4 +1,3 @@
-const tapsNeeded=5
 const meals=3
 const secondsPerMeal=3
 const digestionSeconds=4
@@ -9,10 +8,8 @@ export function feeding(onBite) {
   const amount=meter.querySelector('output')
   const hint=document.querySelector('#feed-hint')
   const label=hint.querySelector('strong')
-  const dots=hint.querySelector('.punctures')
   const button=document.querySelector('#touch-bite')
   const shortcut=document.querySelector('#bite')
-  const pips=Array.from({length:tapsNeeded},()=>dots.appendChild(document.createElement('i')))
   const completed={pianist:0,hoodie:0}
   const partial={pianist:0,hoodie:0}
   const rows=[...meter.querySelectorAll('[data-target]')]
@@ -20,7 +17,7 @@ export function feeding(onBite) {
   for(const row of rows){
     while(row.querySelectorAll('svg').length<meals)row.append(drop.cloneNode(true))
   }
-  let taps=0,deadline=0,fill=0,remaining=0,stab=0
+  let fill=0,remaining=0,stab=0
   let target=null,fallen=null,phase='ready'
   const dead=id=>completed[id]===meals
   function refresh(){
@@ -29,8 +26,6 @@ export function feeding(onBite) {
     hint.hidden=phase==='lost' || !!fallen || (!target && phase==='ready')
     label.textContent=phase==='digesting'?'Digesting · '+Math.ceil(remaining)+'s':
       phase==='full'?'Full · Take off':phase==='feeding'?'Feeding':'Bite'
-    dots.hidden=!available
-    pips.forEach((pip,i)=>pip.classList.toggle('filled',i<taps))
     for(const row of rows){
       const id=row.dataset.target
       row.classList.toggle('current',target===id)
@@ -54,7 +49,7 @@ export function feeding(onBite) {
       phase='ready'
     }
     target=dead(id)?null:id
-    taps=stab=0
+    stab=0
     // Keep the belly visible in flight. Only switch progress on a live target.
     if(target && phase==='ready')fill=partial[target]
     refresh()
@@ -67,16 +62,9 @@ export function feeding(onBite) {
   }
   function tap(){
     if(!target || phase!=='ready')return
-    const now=performance.now()
-    if(now>deadline)taps=0
-    deadline=now+1150
-    taps++
     stab=1
-    if(taps===tapsNeeded){
-      taps=0
-      phase='feeding'
-      onBite(target)
-    }
+    phase='feeding'
+    onBite(target)
     refresh()
   }
   function update(dt){
@@ -98,9 +86,6 @@ export function feeding(onBite) {
         fill=partial[target] ?? 0
       }
       refresh()
-    }else if(taps && performance.now()>deadline){
-      taps=0
-      refresh()
     }
   }
   function reset(){
@@ -114,7 +99,7 @@ export function feeding(onBite) {
     tap,contact,takeOff,update,reset,dead,
     resume(){fallen=null;takeOff()},
     get fallen(){return fallen},
-    kill(){phase='lost';taps=stab=0;refresh()},
+    kill(){phase='lost';stab=0;refresh()},
     get lost(){return phase==='lost'},
     get over(){return phase==='lost' || !!fallen},
     get active(){return phase==='feeding'},

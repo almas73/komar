@@ -55,10 +55,6 @@ nav svg { width:18px }
 @keyframes beat { 35% {transform:scale(1.22)} }
 #blood.full {border-color:#ff656e;box-shadow:0 0 16px #f72d416b}
 #feed-hint {font-size:12px;letter-spacing:.06em;text-transform:uppercase;padding:5px 11px}
-#feed-hint[hidden], .punctures[hidden], #touch #touch-bite[hidden] {display:none}
-.punctures {display:flex;gap:5px}
-.punctures i {width:8px;height:8px;border-radius:50%;background:#ffffff35}
-.punctures i.filled {background:#ff4853;box-shadow:0 0 5px #ff48537a}
 .finished nav,.finished #touch,.finished #blood-hud,.finished header,.finished #tools {display:none}
 .finished #world {cursor:default}
 .impact #world {animation:drain-color .85s ease-out both}
