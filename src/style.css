@@ -1,0 +1,32 @@
+* { box-sizing:border-box; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-tap-highlight-color:transparent }
+body { margin:0; background:#06111b; color:#f4f4ea; font:500 13px system-ui,sans-serif; overflow:hidden }
+#world,.vignette { position:fixed; inset:0; width:100%;height:100% }
+#world { cursor:grab }
+#world:active { cursor:grabbing }
+.vignette { pointer-events:none; background:radial-gradient(ellipse at center, transparent 45%,rgba(0,6,13,.36) 100%),linear-gradient(transparent 78%,#0107108c) }
+header { position:fixed; left:2.5vw; top:3.6vh; display:flex; align-items:center; gap:10px; pointer-events:none; font:italic 1000 25px/1 'Arial Black',system-ui,sans-serif; letter-spacing:.11em; text-shadow:0 2px 9px #020609aa }
+header svg { width:45px; filter:drop-shadow(0 2px 4px #02060999) }
+button { border:1px solid #ecf7ff38; background:#10182366; color:inherit; border-radius:50%; display:grid; place-items:center; cursor:pointer; font-size:24px }
+button:hover { background:#ffffff24 }
+#full { position:fixed; right:2.5vw;top:3.6vh;width:40px;height:40px }
+#full svg { width:20px }
+nav { display:flex; gap:clamp(12px,2.3vw,38px); position:fixed; bottom:4.2vh; left:50%; transform:translateX(-50%); white-space:nowrap; pointer-events:none; text-shadow:0 1px 4px black; color:#f1f0eb }
+span {display:flex;align-items:center; gap:4px}
+kbd { font:600 12px system-ui,sans-serif; text-transform:uppercase; letter-spacing:.025em; padding:0 6px; min-width:24px; height:25px; display:grid;place-items:center; border:1px solid #ffffff70; border-bottom-width:2px; border-radius:5px; background:#0f192379 }
+kbd:last-of-type,nav svg { margin-right:5px }
+kbd.active { background:#bf3b30; border-color:#fb8a62 }
+nav svg { width:18px }
+#touch {display:none}
+@media (pointer:coarse) {
+  #touch { display:block }
+  nav {display:none}
+  #pad,#touch button {position:fixed;bottom:max(6vh,env(safe-area-inset-bottom));right:5vw;width:54px;height:54px}
+  #touch button:first-of-type {bottom:calc(max(6vh,env(safe-area-inset-bottom)) + 62px)}
+  #touch button:last-of-type {top:3.6vh;right:calc(2.5vw + 50px);width:40px;height:40px}
+  #pad {width:112px;height:112px;border-radius:50%;background:#09112044;border:1px solid #fff5;left:6vw;display:grid;place-items:center}
+  #pad i {width:44px;height:44px;border-radius:50%;background:#ffffff55;border:1px solid #fff6}
+  header {font-size:18px;left:max(3vw,env(safe-area-inset-left))}
+  header svg {width:34px}
+}
+@media(max-width:670px){nav {font-size:10px;gap:7px} kbd {font-size:9px;min-width:15px;height:19px;padding:0 3px} span{gap:1px}}
+button[hidden]{display:none}
