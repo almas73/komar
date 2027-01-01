@@ -8,8 +8,12 @@ header { position:fixed; left:2.5vw; top:3.6vh; display:flex; align-items:center
 header svg { width:45px; filter:drop-shadow(0 2px 4px #02060999) }
 button { border:1px solid #ecf7ff38; background:#10182366; color:inherit; border-radius:50%; display:grid; place-items:center; cursor:pointer; font-size:24px }
 button:hover { background:#ffffff24 }
-#full { position:fixed; right:2.5vw;top:3.6vh;width:40px;height:40px }
-#full svg { width:20px }
+header b {font:inherit}
+#tools {position:fixed;right:2.5vw;top:3.6vh;display:flex;gap:6px}
+#tools button {width:40px;height:40px}
+#tools svg {width:20px}
+#mute,#reset-view,#mute .cross,#mute[aria-pressed=true] .waves {display:none}
+#mute[aria-pressed=true] .cross {display:block}
 nav { display:flex; gap:clamp(12px,2.3vw,38px); position:fixed; bottom:4.2vh; left:50%; transform:translateX(-50%); white-space:nowrap; pointer-events:none; text-shadow:0 1px 4px black; color:#f1f0eb }
 span {display:flex;align-items:center; gap:4px}
 kbd { font:600 12px system-ui,sans-serif; text-transform:uppercase; letter-spacing:.025em; padding:0 6px; min-width:24px; height:25px; display:grid;place-items:center; border:1px solid #ffffff70; border-bottom-width:2px; border-radius:5px; background:#0f192379 }
@@ -17,19 +21,8 @@ kbd:last-of-type,nav svg { margin-right:5px }
 kbd.active { background:#bf3b30; border-color:#fb8a62 }
 nav svg { width:18px }
 #touch {display:none}
-@media (pointer:coarse) {
-  #touch { display:block }
-  nav {display:none}
-  #pad,#touch button {position:fixed;bottom:max(6vh,env(safe-area-inset-bottom));right:5vw;width:54px;height:54px}
-  #touch button:first-of-type {bottom:calc(max(6vh,env(safe-area-inset-bottom)) + 62px)}
-  #touch button:last-of-type {top:3.6vh;right:calc(2.5vw + 50px);width:40px;height:40px}
-  #pad {width:112px;height:112px;border-radius:50%;background:#09112044;border:1px solid #fff5;left:6vw;display:grid;place-items:center}
-  #pad i {width:44px;height:44px;border-radius:50%;background:#ffffff55;border:1px solid #fff6}
-  header {font-size:18px;left:max(3vw,env(safe-area-inset-left))}
-  header svg {width:34px}
-}
 @media(max-width:670px){nav {font-size:10px;gap:7px} kbd {font-size:9px;min-width:15px;height:19px;padding:0 3px} span{gap:1px}}
-button[hidden],nav [hidden]{display:none}
+[hidden]{display:none !important}
 .mutter { position:fixed; left:50%; bottom:17%; transform:translateX(-50%); font:600 18px system-ui,sans-serif; color:white; text-shadow:0 1px 5px black,0 1px 12px black; pointer-events:none }
 
 #blood-hud {
@@ -61,17 +54,7 @@ button[hidden],nav [hidden]{display:none}
 .punctures {display:flex;gap:5px}
 .punctures i {width:8px;height:8px;border-radius:50%;background:#ffffff35}
 .punctures i.filled {background:#ff4853;box-shadow:0 0 5px #ff48537a}
-#touch #touch-bite {
-  right:calc(5vw + 69px); bottom:calc(max(6vh,env(safe-area-inset-bottom)) + 22px);
-  width:72px;height:72px; background:#bc152ddb; border:2px solid #ff9993;
-  font-size:16px;font-weight:800; text-transform:uppercase;
-}
-#touch #touch-bite:active {transform:scale(.92);background:#ff394c}
-@media(max-width:560px){
-  #blood-hud {top:calc(max(3.6vh,env(safe-area-inset-top)) + 48px)}
-}
-
-.finished nav,.finished #touch,.finished #blood-hud,.finished header,.finished #full {display:none}
+.finished nav,.finished #touch,.finished #blood-hud,.finished header,.finished #tools {display:none}
 .finished #world {cursor:default}
 .impact #world {animation:drain-color .85s ease-out both}
 @keyframes drain-color {
@@ -129,7 +112,74 @@ button[hidden],nav [hidden]{display:none}
 .danger #touch button[data-key="Space"] {background:#d92131;border:3px solid #fff3da;box-shadow:0 0 18px #f42231}
 .danger #touch #touch-bite,.danger #feed-hint,.danger #bite {display:none}
 .squashed #victory strong {align-self:start;margin-top:9vh;font-size:clamp(42px,min(13vw,18vh),136px)}
-@media(pointer:coarse){
-  #warning kbd {display:none}
-  #warning strong::after {content:' ↑'}
+
+html,body {overflow:hidden;overscroll-behavior:none;-webkit-touch-callout:none;-webkit-text-size-adjust:100%}
+body {position:fixed;inset:0 auto auto 0;width:100%;height:100%;height:100dvh}
+#world,.vignette,#victory:not([hidden]) {position:absolute}
+#world {display:block}
+.touch-ui {
+  --top:calc(env(safe-area-inset-top,0px) + 9px);
+  --bottom:calc(env(safe-area-inset-bottom,0px) + clamp(16px,5vh,38px));
+  --left:calc(env(safe-area-inset-left,0px) + clamp(14px,3.5vw,38px));
+  --right:calc(env(safe-area-inset-right,0px) + clamp(14px,3.5vw,38px));
+  --action:clamp(56px,16vmin,76px);
+  --pad:clamp(114px,32vmin,154px);
+}
+.touch-ui body:not(.finished) #touch {display:block}
+.touch-ui nav,.touch-ui #warning kbd {display:none}
+.touch-ui #tools,.touch-ui header,.touch-ui #blood-hud,.touch-ui #warning:not([hidden]),.touch-ui .mutter {position:absolute}
+.touch-ui #tools {right:var(--right);top:var(--top);gap:4px}
+.touch-ui button {appearance:none;-webkit-appearance:none;padding:0}
+.touch-ui #tools button {width:44px;height:44px;background:#06121e85}
+.touch-ui #mute,.touch-ui #reset-view {display:grid}
+.touch-ui header {left:var(--left);top:var(--top);height:44px;font-size:17px;gap:6px}
+.touch-ui header svg {width:33px}
+.touch-ui #blood-hud {top:calc(var(--top) + 5px);gap:4px}
+.touch-ui #blood {padding:6px 10px;font-size:12px;gap:7px}
+.touch-ui #blood svg {width:13px;height:18px}
+.touch-ui #blood output {min-width:33px}
+.touch-ui .blood-track {width:clamp(90px,19vw,172px);height:9px}
+.touch-ui #feed-hint {font-size:11px;padding:4px 10px;white-space:nowrap}
+.touch-ui #warning:not([hidden]) {top:calc(var(--top) + 51px);padding:7px 14px 10px}
+.touch-ui #warning strong::after {content:' ↑'}
+.touch-ui #pad,.touch-ui #actions {position:absolute;bottom:var(--bottom)}
+.touch-ui #pad {
+  width:var(--pad);height:var(--pad);left:var(--left);border-radius:50%;
+  background:radial-gradient(circle,#0c11162b 58%,#08131d62 59%);
+  border:1px solid #ffffff6b;display:grid;place-items:center;box-shadow:0 2px 10px #0002;
+}
+#pad i {width:41%;height:41%;border:1px solid #fffd;border-radius:50%;background:#ffffff69;box-shadow:0 3px 10px #0004;pointer-events:none}
+#pad.held i {background:#ffffffad}
+#actions {right:var(--right);pointer-events:none;display:grid;grid-template-rows:repeat(2,var(--action));gap:10px}
+#actions button {
+  pointer-events:auto;width:var(--action);height:var(--action);background:#09142073;
+  border:1.5px solid #ffffff8f;grid-column:1;grid-row:2;
+  box-shadow:0 3px 12px #0003;text-shadow:0 1px 3px #0007;
+}
+#actions svg {width:56%;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+#actions button[data-key="Space"] {grid-row:1}
+#actions b {display:none}
+#actions.landed b {display:block;text-transform:uppercase;font-size:12px}
+#actions.landed button[data-key="Space"] {align-content:center;gap:1px}
+#actions.landed svg {width:47%}
+#actions #touch-bite {font-size:15px;font-weight:850;letter-spacing:.03em;text-transform:uppercase;background:#bf152ce6;border:2px solid #ffa79e}
+#actions button:active,#tools button:active {transform:scale(.93);background:#fff6}
+#actions #touch-bite:active {background:#ff4652}
+.touch-ui .mutter {bottom:22%;font-size:15px;max-width:48%;text-align:center}
+.touch-ui #replay {bottom:var(--bottom);min-height:48px;padding:12px 26px}
+.touch-ui .squashed #victory strong {margin-top:max(var(--top),9vh)}
+@media (orientation:portrait) {
+  .touch-ui {--left:calc(env(safe-area-inset-left,0px) + 5vw);--right:calc(env(safe-area-inset-right,0px) + 5vw)}
+  .touch-ui #blood-hud {top:calc(var(--top) + 52px)}
+  .touch-ui .blood-track {width:clamp(100px,37vw,210px)}
+  .touch-ui #warning:not([hidden]) {top:calc(var(--top) + 98px)}
+  .touch-ui .mutter {bottom:calc(var(--bottom) + var(--pad) + 32px);max-width:90%}
+  .touch-ui #actions {gap:14px}
+}
+@media (orientation:landscape) and (max-width:700px), (max-height:340px) {
+  .touch-ui header b {display:none}
+  .touch-ui #blood-hud {left:46%}
+  .touch-ui #blood {gap:6px;padding:5px 8px}
+  .touch-ui .blood-track {width:76px}
+  .touch-ui #tools {gap:1px}
 }

@@ -10,6 +10,17 @@ import { flight } from './flight.js'
 import { canvasMap } from './model.js'
 
 const canvas=document.querySelector('#world')
+const touch=matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints>0 && matchMedia('(hover: none)').matches)
+document.documentElement.classList.toggle('touch-ui',touch)
+// A tablet may report a mouse as its primary pointer when a trackpad is connected.
+if(!touch)window.addEventListener('pointerdown',e=>{
+  if(e.pointerType==='touch')document.documentElement.classList.add('touch-ui')
+},true)
+for(const event of ['gesturestart','gesturechange','contextmenu']){
+  document.addEventListener(event,e=>{
+    if(document.documentElement.classList.contains('touch-ui'))e.preventDefault()
+  },{passive:false})
+}
 const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
 renderer.toneMapping=T.LinearToneMapping
 renderer.toneMappingExposure=.76
@@ -19,14 +30,30 @@ const scene=new T.Scene()
 scene.background=new T.Color(0x152d43)
 scene.fog=new T.FogExp2(0x1c3d55,.093)
 const camera=new T.PerspectiveCamera(54,1,.0008,68)
+let width=0,height=0,resizeFrame=0
 function resize(){
-  camera.aspect=innerWidth/innerHeight
+  resizeFrame=0
+  const w=Math.round(window.visualViewport?.width || innerWidth)
+  const h=Math.round(window.visualViewport?.height || innerHeight)
+  if(w<=0 || h<=0)return
+  const ratio=Math.min(devicePixelRatio||1,1.65,2200/Math.max(w,h),touch?Math.sqrt(1100000/(w*h)):Infinity)
+  if(w===width && h===height && ratio===renderer.getPixelRatio())return
+  width=w
+  height=h
+  document.body.style.width=w+'px'
+  document.body.style.height=h+'px'
+  camera.aspect=w/h
   camera.fov=Math.max(54,2*Math.atan(.47/camera.aspect)*180/Math.PI)
   camera.updateProjectionMatrix()
-  renderer.setPixelRatio(Math.min(devicePixelRatio,1.65,2200/innerWidth))
-  renderer.setSize(innerWidth,innerHeight,false)
+  if(renderer.getPixelRatio()!==ratio)renderer.setPixelRatio(ratio)
+  renderer.setSize(w,h,false)
 }
-window.addEventListener('resize',resize)
+function queueResize(){
+  if(!resizeFrame)resizeFrame=requestAnimationFrame(resize)
+}
+for(const event of ['resize','pageshow','orientationchange'])window.addEventListener(event,queueResize)
+window.visualViewport?.addEventListener('resize',queueResize)
+document.addEventListener('fullscreenchange',queueResize)
 resize()
 const glow=canvasMap(128,128,c=>{
   const g=c.createRadialGradient(64,64,0,64,64,64)
@@ -37,7 +64,7 @@ scene.add(new T.HemisphereLight(0xbad9ff,0x88707a,1.05))
 const moon=new T.DirectionalLight(0x9ad9ff,2.29)
 moon.position.set(-3.7,6,-4)
 moon.castShadow=true
-moon.shadow.mapSize.set(2048,2048)
+moon.shadow.mapSize.setScalar(touch?1024:2048)
 Object.assign(moon.shadow.camera,{left:-4.8,right:4.8,bottom:-4.8,top:4.8,near:.2,far:21})
 moon.shadow.normalBias=.005
 moon.shadow.bias=-.00025
@@ -53,7 +80,7 @@ const scenery=new T.Group()
 const keyboard=new T.Group()
 const person=new T.Group()
 scene.add(scenery,keyboard,person)
-forest(scenery)
+forest(scenery,touch)
 const chair=camp(scenery)
 const keys=piano(keyboard,scenery)
 const {play,fall,arms}=pianist(person,keys,glow)
@@ -65,7 +92,7 @@ swat=swatting(arms,keys,player,meal,performanceAudio,camera)
 const finale=ending(camera,chair,keyboard,fall,performanceAudio)
 
 const flecks=[]
-for(let i=0;i<106;i++){
+for(let i=0;i<(touch?60:106);i++){
   const angle=i*7.86+Math.sin(i), d=1.7+11*(i*.618%1)
   const x=Math.cos(angle)*d,z=Math.sin(angle)*d
   const y=elevation(x,z)+.32+2.8*(i*.837%1)

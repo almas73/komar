@@ -15,12 +15,17 @@ export function flight(camera,canvas,scene,person,keyboard,scenery,meal,onReset)
   const axisX=new T.Vector3(1,0,0),center=new T.Vector3(0,.8,-.19)
   let crawlPitch=-.67,launch=0,clock=0,armLength=.05,zoom=1
   let danger=0,pullback=0
+  const actions=document.querySelector('#actions')
+  const descend=actions.querySelector('[data-key="ShiftLeft"]')
   function mode(landed){
     camera.userData.landed=landed
     camera.userData.onPianist=walker.onPianist
     document.querySelector('#movement').textContent=landed?'Crawl':'Fly'
     document.querySelector('#lift').textContent=landed?'Take off':'Up'
     document.querySelector('#descend').hidden=landed
+    actions.classList.toggle('landed',landed)
+    if(landed)releaseControl(descend)
+    descend.hidden=landed
     meal.contact(walker.onPianist)
     document.querySelector('[data-key="Space"]').setAttribute('aria-label',landed?'Take off':'Ascend')
   }
@@ -28,6 +33,7 @@ export function flight(camera,canvas,scene,person,keyboard,scenery,meal,onReset)
   const stick=new T.Vector2(),move=new T.Vector3(),velocity=new T.Vector3()
   camera.rotation.order='YXZ'
   function reset(){
+    clearInputs()
     onReset()
     meal.reset()
     danger=pullback=0
@@ -45,9 +51,8 @@ export function flight(camera,canvas,scene,person,keyboard,scenery,meal,onReset)
     insect.quaternion.copy(pilot.quaternion)
     velocity.setScalar(0)
   }
-  reset()
   function key(code,down){
-    if(down && code==='KeyR')reset()
+    if(down && code==='KeyR')return reset()
     if(meal.over)return
     if(down && code==='KeyB' && !held.has(code))meal.tap()
     if(down && code==='Space' && walker.attached && !held.has(code)){
@@ -75,10 +80,10 @@ export function flight(camera,canvas,scene,person,keyboard,scenery,meal,onReset)
     if(!e.repeat)key(e.code,true)
   })
   window.addEventListener('keyup',e=>key(e.code,false))
-  window.addEventListener('blur',()=>{
-    held.clear();stick.set(0,0);velocity.setScalar(0)
-    key('',false)
-  })
+  window.addEventListener('blur',clearInputs)
+  window.addEventListener('pagehide',clearInputs)
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)clearInputs()})
+  matchMedia('(orientation: portrait)').addEventListener('change',clearInputs)
   document.querySelector('#replay').onclick=reset
   const look=document.querySelector('#look')
   const locked=()=>document.pointerLockElement===canvas
@@ -96,13 +101,15 @@ export function flight(camera,canvas,scene,person,keyboard,scenery,meal,onReset)
   canvas.addEventListener('pointerdown',e=>{
     if(locked()||drag)return
     canvas.setPointerCapture(e.pointerId)
-    drag={id:e.pointerId,x:e.clientX,y:e.clientY,dist:0}
+    const shortSide=Math.min(canvas.clientWidth,canvas.clientHeight)
+    const speed=e.pointerType==='touch'?Math.PI/T.MathUtils.clamp(shortSide*1.55,470,770):.003
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY,dist:0,speed}
   })
   canvas.addEventListener('pointermove',e=>{
     if(!drag||locked()||e.pointerId!==drag.id)return
     const dx=e.clientX-drag.x,dy=e.clientY-drag.y
     drag.x=e.clientX;drag.y=e.clientY;drag.dist+=Math.abs(dx)+Math.abs(dy)
-    rotate(dx,dy,e.pointerType==='touch'?.0045:.003)
+    rotate(dx,dy,drag.speed)
   })
   canvas.addEventListener('pointerup',e=>{
     if(e.pointerId!==drag?.id)return
@@ -110,33 +117,74 @@ export function flight(camera,canvas,scene,person,keyboard,scenery,meal,onReset)
       canvas.requestPointerLock()?.catch(()=>{look.textContent='Drag to look'})
     drag=null
   })
-  canvas.addEventListener('lostpointercapture',()=>drag=null)
+  for(const type of ['pointercancel','lostpointercapture']){
+    canvas.addEventListener(type,e=>{if(drag?.id===e.pointerId)drag=null})
+  }
   document.addEventListener('mousemove',e=>{if(locked())rotate(e.movementX,e.movementY,.0022)})
   document.addEventListener('pointerlockchange',()=>look.textContent=locked()?'Look · Esc to release':'Click to look')
   const full=document.querySelector('#full')
   if(!document.fullscreenEnabled)full.hidden=true
-  full.onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()
-  for(const button of document.querySelectorAll('[data-key]')){
-    if(button.dataset.key==='KeyB'){
-      button.onpointerdown=e=>{e.preventDefault();meal.tap()}
-      continue
+  full.onclick=async()=>{
+    try{
+      if(document.fullscreenElement)await document.exitFullscreen()
+      else await document.documentElement.requestFullscreen()
+    }catch{
+      // Some embedded browsers advertise fullscreen but block the request.
+      full.hidden=true
     }
-    button.onpointerdown=e=>{button.setPointerCapture(e.pointerId);key(button.dataset.key,true)}
-    button.onlostpointercapture=()=>key(button.dataset.key,false)
   }
+  document.querySelector('#reset-view').onclick=reset
   const pad=document.querySelector('#pad')
+  const pointers=new Map()
   function joystick(e){
     const r=pad.getBoundingClientRect()
-    stick.set(e.clientX-r.x-r.width/2,e.clientY-r.y-r.height/2).divideScalar(34).clampLength(0,1)
-    pad.firstChild.style.transform='translate('+stick.x*34+'px,'+stick.y*34+'px)'
+    const radius=r.width*.29
+    stick.set(e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2).divideScalar(radius).clampLength(0,1)
+    pad.firstElementChild.style.transform='translate('+stick.x*radius+'px,'+stick.y*radius+'px)'
+    stick.setLength(Math.max(0,(stick.length()-.08)/.92))
   }
-  pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);joystick(e)}
-  pad.onpointermove=e=>{if(pad.hasPointerCapture(e.pointerId))joystick(e)}
-  pad.onlostpointercapture=()=>{stick.set(0,0);pad.firstChild.style.transform=''}
-  function crush(){
+  function releaseControl(control){
+    const id=pointers.get(control)
+    if(id===undefined)return
+    pointers.delete(control)
+    if(control.hasPointerCapture(id))control.releasePointerCapture(id)
+    if(control===pad){
+      stick.set(0,0)
+      pad.classList.remove('held')
+      pad.firstElementChild.style.transform=''
+    }else key(control.dataset.key,false)
+  }
+  function clearInputs(){
+    if(drag && canvas.hasPointerCapture(drag.id))canvas.releasePointerCapture(drag.id)
+    drag=null
+    for(const control of pointers.keys())releaseControl(control)
     held.clear()
-    stick.set(0,0)
     velocity.setScalar(0)
+    key('',false)
+  }
+  // Each control owns one finger independently of the camera drag.
+  for(const control of [pad,...actions.querySelectorAll('button')]){
+    control.onpointerdown=e=>{
+      e.preventDefault()
+      if(meal.over || pointers.has(control))return
+      if(control.dataset.key==='KeyB')return meal.tap()
+      control.setPointerCapture(e.pointerId)
+      pointers.set(control,e.pointerId)
+      if(control===pad){
+        pad.classList.add('held')
+        joystick(e)
+      }else key(control.dataset.key,true)
+    }
+    for(const type of ['pointerup','pointercancel','lostpointercapture']){
+      control.addEventListener(type,e=>{
+        if(pointers.get(control)===e.pointerId)releaseControl(control)
+      })
+    }
+  }
+  pad.onpointermove=e=>{if(pointers.get(pad)===e.pointerId)joystick(e)}
+  reset()
+  function crush(){
+    clearInputs()
     if(locked())document.exitPointerLock()
     right.crossVectors(walker.forward,walker.normal)
     frame.makeBasis(right,walker.normal,back.copy(walker.forward).negate())
@@ -198,8 +246,7 @@ export function flight(camera,canvas,scene,person,keyboard,scenery,meal,onReset)
     meal.update(dt)
     animate(dt,walker.attached,speed,dx,meal)
     if(meal.won){
-      held.clear()
-      stick.set(0,0)
+      clearInputs()
       walker.release()
       mode(false)
       if(locked())document.exitPointerLock()

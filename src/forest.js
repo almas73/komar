@@ -32,7 +32,7 @@ class Facets {
   }
 }
 
-export function forest(scene){
+export function forest(scene,mobile=false){
   let seed=73
   function rand(min=0,max=1){
     seed=(Math.imul(seed,1664525)+1013904223)>>>0
@@ -171,7 +171,11 @@ export function forest(scene){
     branch(ground,mid,end,r*.76,r*.29,pick(bark))
     branch(ground,mid,around(mid,a+.61,.2,.06),r*.67,.002,pick(bark),4)
   }
-  for(let i=0;i<9100;i++){
+  // Thin decorative foliage on phones, keeping trees and solid obstacles identical.
+  const grassCount=mobile?5600:9100
+  const fernCount=mobile?75:124
+  const shrubCount=mobile?210:310
+  for(let i=0;i<grassCount;i++){
     const dist=rand(1.25,11)
     const p=radial(dist)
     if(dist<1.92 && rand()<.91) continue
@@ -202,8 +206,8 @@ export function forest(scene){
       }
     }
   }
-  for(let i=0;i<124;i++)fern(radial(rand(1.86,8.8)),rand(.21,.72))
-  for(let i=0;i<310;i++){
+  for(let i=0;i<fernCount;i++)fern(radial(rand(1.86,8.8)),rand(.21,.72))
+  for(let i=0;i<shrubCount;i++){
     const p=radial(rand(2.2,13)),size=rand(.23,.9)
     const col=pick(leaf)
     for(let j=0;j<34;j++){

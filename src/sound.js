@@ -58,14 +58,26 @@ export function sound(camera) {
     }
     if(ctx.state!=='running')ctx.resume().catch(()=>{})
   }
+  const mute=document.querySelector('#mute')
+  function toggleMute(){
+    muted=!muted
+    mute.setAttribute('aria-pressed',String(muted))
+    mute.setAttribute('aria-label',muted?'Unmute sound':'Mute sound')
+    if(muted){
+      cancelFall()
+      if(master)master.gain.setTargetAtTime(0,ctx.currentTime,.015)
+    }
+  }
+  mute.onclick=toggleMute
   window.addEventListener('pointerdown',unlock)
+  // iOS can defer AudioContext activation until the finger lifts.
+  window.addEventListener('touchend',()=>{
+    if(ctx?.state!=='running')unlock()
+  },{passive:true})
   window.addEventListener('keydown',e=>{
     if(e.metaKey||e.ctrlKey||e.altKey||e.repeat)return
     unlock()
-    if(e.code==='KeyM'){
-      muted=!muted
-      if(muted)cancelFall()
-    }
+    if(e.code==='KeyM')toggleMute()
   })
   document.addEventListener('visibilitychange',()=>{
     if(!ctx)return
