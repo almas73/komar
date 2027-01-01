@@ -1,3 +1,4 @@
+import { fallPose } from './fallPose.js'
 import { portrait } from './portrait.js'
 import * as T from 'three'
 import { box, group, rod, wire, batch, canvasMap, mesh, oval, form, tau, v } from './model.js'
@@ -86,22 +87,29 @@ function sneakers(foot){
     for(let i=0;i<3;i++)rod(foot,0x7c848e,[s*.065,.012,.111+i*.018],[s*.066,.023,.117+i*.018],.0018)
   }
 }
-function legs(body){
+function legs(scene){
+  const joints=[]
   for(const s of [-1,1]){
     const x=s*.157, z=s===1?.165:.198
-    rod(body,denim,[s*.111,.53,-.25],[x,.556,z],.106,.091,14)
-    oval(body,denim,x,.552,z,.094,.094,.1)
-    form(body,denim,[
+    const thigh=group(scene),shin=group(scene)
+    rod(thigh,denim,[s*.111,.53,-.25],[x,.556,z],.106,.091,14)
+    oval(thigh,denim,x,.552,z,.094,.094,.1)
+    form(shin,denim,[
       [.115,.064,.072,z-.028,x],[.15,.071,.076,z-.025,x],[.173,.065,.061,z-.025,x],
       [.205,.07,.072,z-.026,x],[.351,.084,.085,z-.032,x],[.423,.078,.079,z-.014,x],
       [.446,.085,.091,z-.009,x],[.49,.091,.095,z,x],[.552,.09,.092,z,x]
     ],12)
-    rod(body,cuff,[x,.114,z-.026],[x,.148,z-.026],.071,.073)
-    wire(body,0x41465a,[[s*.22,.535,-.21],[s*.247,.55,z],[s*.239,.369,z-.033],[s*.222,.164,z-.026]],.002)
-    const foot=group(body,x,.002,z-.041)
+    rod(shin,cuff,[x,.114,z-.026],[x,.148,z-.026],.071,.073)
+    wire(thigh,0x41465a,[[s*.22,.535,-.21],[s*.247,.55,z]],.002)
+    wire(shin,0x41465a,[[s*.247,.55,z],[s*.239,.369,z-.033],[s*.222,.164,z-.026]],.002)
+    const foot=group(shin,x,.002,z-.041)
     foot.rotation.y=.18*s
     sneakers(foot)
+    batch(thigh)
+    batch(shin)
+    joints.push({s,thigh,shin,hip:v(s*.111,.53,-.25),knee:v(x,.552,z)})
   }
+  return joints
 }
 function headModel(head) {
   portrait(head)
@@ -165,7 +173,7 @@ function arm(scene,s) {
   const bassHand=s>0
   let targetX=bassHand?.292:.064, x=targetX, lastTime=0
   const fingerNotes=Array(5).fill(null)
-  return (keys,{event,now,talking})=>{
+  function play(keys,{event,now,talking}){
     const dt=Math.min(.1,Math.max(0,now-lastTime))
     lastTime=now
     function press(midi,index,hold){
@@ -204,11 +212,12 @@ function arm(scene,s) {
       digit.rotation.x=-.31+amount*(sharp?.23:.68)+(i===0?.17:0)
     })
   }
+  return {play,s,base,fore,hand,fingers,shoulder:v(...shoulder),elbow:start,restLength}
 }
 
 export function pianist(scene,keys,glow) {
   const body=group(scene)
-  legs(body)
+  const lower=legs(scene)
   oval(body,denim,0,.538,-.241,.227,.107,.164)
   // Recline around the hips, leaving the head free to look down at the keys.
   const hips=group(body,0,.55,-.235)
@@ -221,7 +230,7 @@ export function pianist(scene,keys,glow) {
     [1.107,.115,.098,-.188],[1.114,.096,.091,-.187]
   ],24)
   shirtPrint(torso)
-  rod(body,skin,[0,1.04,-.443],[0,1.2,-.37],.086,.073,16)
+  const neck=rod(scene,skin,[0,1.04,-.443],[0,1.2,-.37],.086,.073,16)
   oval(torso,hem,0,1.103,-.178,.11,.022,.104)
   batch(body)
   const head=group(scene,0,1.218,-.356)
@@ -230,17 +239,18 @@ export function pianist(scene,keys,glow) {
   headlight(head,glow)
   const left=arm(scene,-1), right=arm(scene,1)
   let reaction=0,lastBeat=0
-  return (time,music)=>{
+  function play(time,music){
     if(music.now<lastBeat)for(const key of keys)key.userData.until=-1
     lastBeat=music.now
     reaction+=((music.talking?1:0)-reaction)*.12
     head.rotation.set(.316+Math.sin(time*2.68)*.029-.11*reaction,
       Math.sin(time*1.16)*.109+reaction*Math.sin(time*13)*.095,Math.sin(time*1.6)*.022,'YXZ')
-    left(keys,music)
-    right(keys,music)
+    left.play(keys,music)
+    right.play(keys,music)
     for(const key of keys){
       const press=T.MathUtils.clamp((key.userData.until-music.now)*16,0,1)
       key.position.y=key.userData.rest-.005*press
     }
   }
+  return {play,fall:fallPose(body,head,neck,lower,[left,right],keys)}
 }

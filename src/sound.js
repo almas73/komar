@@ -1,3 +1,4 @@
+import { impactSound } from './impact.js'
 import dialogue from './audio/lines.json'
 import { russianSpeech } from './russianSpeech.js'
 import { makePiano } from './pianoSound.js'
@@ -10,11 +11,12 @@ const generated=import.meta.glob('./audio/generated/*.wav',{eager:true,query:'?u
 const slices=[[0,2.13],[2.13,2.38],[4.51,2.99]]
 
 export function sound(camera) {
-  let ctx,master,panner,piano,voice,muted=false
+  let ctx,master,panner,piano,voice,shoutSource,muted=false
+  let impactBuffer,impactSource
   const clips=new Map()
   const speech=russianSpeech()
   function loadLines(){
-    for(const reply of [...lines,...biteLines]){
+    for(const reply of [...lines,...biteLines,dialogue.fall]){
       const url=generated[`./audio/generated/${reply.id}.wav`]
       if(!url)continue
       fetch(url).then(r=>r.arrayBuffer()).then(data=>ctx.decodeAudioData(data))
@@ -48,6 +50,7 @@ export function sound(camera) {
       panner.connect(master).connect(ctx.destination)
       piano=makePiano(ctx,panner)
       loadLines()
+      impactBuffer=impactSound(ctx)
       if(voiceURL)fetch(voiceURL).then(r=>r.arrayBuffer()).then(data=>ctx.decodeAudioData(data))
         .then(buffer=>voice=buffer).catch(()=>console.warn('Pianist voice unavailable'))
     }
@@ -59,7 +62,7 @@ export function sound(camera) {
     unlock()
     if(e.code==='KeyM'){
       muted=!muted
-      if(muted)quiet()
+      if(muted)cancelFall()
     }
   })
   document.addEventListener('visibilitychange',()=>{
@@ -153,5 +156,43 @@ export function sound(camera) {
     caption.hidden=true
     if(ctx)master.gain.setTargetAtTime(0,ctx.currentTime,.09)
   }
-  return {update,stop,bite(){bite=true}}
+  function impact(){
+    if(!ctx || muted || !impactBuffer)return
+    const source=ctx.createBufferSource()
+    source.buffer=impactBuffer
+    const gain=ctx.createGain()
+    gain.gain.value=.83
+    source.connect(gain).connect(ctx.destination)
+    source.onended=()=>{if(impactSource===source)impactSource=null}
+    impactSource=source
+    source.start()
+  }
+  function cancelFall(){
+    quiet()
+    if(impactSource){
+      impactSource.stop()
+      impactSource=null
+    }
+    if(shoutSource){
+      shoutSource.stop()
+      shoutSource=null
+    }
+  }
+  function shout(){
+    if(muted)return
+    const {id,text,rate}=dialogue.fall
+    const clip=clips.get(id)
+    if(!clip){
+      speech?.say(text,rate,1)
+      return
+    }
+    // The piano bus has already faded out at the start of the fall.
+    const source=ctx.createBufferSource()
+    source.buffer=clip
+    source.connect(ctx.destination)
+    source.onended=()=>{if(shoutSource===source)shoutSource=null}
+    shoutSource=source
+    source.start()
+  }
+  return {update,stop,shout,impact,cancelFall,bite(){bite=true}}
 }

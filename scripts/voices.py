@@ -26,7 +26,7 @@ def bootstrap():
     os.execv(str(python), [str(python), str(Path(__file__).resolve()), *sys.argv[1:]])
 
 
-def render(speaker):
+def render(speaker, only=None):
     import torch
     torch.set_num_threads(4)
     path = CACHE / MODEL
@@ -38,7 +38,9 @@ def render(speaker):
     generated = ASSETS / "generated"
     generated.mkdir(exist_ok=True)
     with torch.inference_mode():
-        for entry in lines["bite"] + lines["practice"]:
+        for entry in lines["bite"] + lines["practice"] + [lines["fall"]]:
+            if only and entry["id"] != only:
+                continue
             audio = model.apply_tts(text=entry["stress"], speaker=speaker, sample_rate=RATE,
                                     put_accent=False, put_yo=False).detach().cpu().flatten()
             # Leave a short tail and remove long pauses from the model output.
@@ -63,4 +65,4 @@ def render(speaker):
 if __name__ == "__main__":
     if Path(sys.prefix) != CACHE:
         bootstrap()
-    render(sys.argv[1] if len(sys.argv) > 1 else "eugene")
+    render(sys.argv[1] if len(sys.argv) > 1 else "eugene", sys.argv[2] if len(sys.argv) > 2 else None)

@@ -54,11 +54,11 @@ const person=new T.Group()
 scene.add(scenery,keyboard,person)
 forest(scenery)
 const chair=camp(scenery)
-const play=pianist(person,piano(keyboard,scenery),glow)
+const {play,fall}=pianist(person,piano(keyboard,scenery),glow)
 const performanceAudio=sound(camera)
 const meal=feeding(performanceAudio.bite)
 const fly=flight(camera,canvas,scene,person,keyboard,scenery,meal)
-const finale=ending(camera,person,chair,keyboard)
+const finale=ending(camera,chair,keyboard,fall,performanceAudio)
 
 const flecks=[]
 for(let i=0;i<106;i++){
