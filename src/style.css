@@ -29,5 +29,5 @@ nav svg { width:18px }
   header svg {width:34px}
 }
 @media(max-width:670px){nav {font-size:10px;gap:7px} kbd {font-size:9px;min-width:15px;height:19px;padding:0 3px} span{gap:1px}}
-button[hidden]{display:none}
+button[hidden],nav [hidden]{display:none}
 .mutter { position:fixed; left:50%; bottom:17%; transform:translateX(-50%); font:600 18px system-ui,sans-serif; color:white; text-shadow:0 1px 5px black,0 1px 12px black; pointer-events:none }

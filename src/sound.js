@@ -15,7 +15,11 @@ const lines=[
   {text:'Блин, почти получилось.',rate:.98,duration:2.06},
   {text:'Ну как так-то?!',rate:.91,duration:1.56},
 ]
-const biteLine={text:'Ебучий комар!',rate:1.06,duration:1.52}
+const biteLines=[
+  {text:'Ебучий комар!',rate:1.06,duration:1.52},
+  {text:'Заебал!',spokenText:'Заеба́л!',rate:.96,duration:1.12},
+  {text:'Иди на хуй!',rate:1.02,duration:1.42},
+]
 const slices=[[0,2.13],[2.13,2.38],[4.51,2.99]]
 
 export function sound(camera) {
@@ -27,7 +31,7 @@ export function sound(camera) {
     speech?.stop()
   }
   const step=practice(lines),silentPractice=practice(lines)
-  let bite=false, nextBite=0
+  let bite=false, nextBite=0, lastBiteLine=null
   let lineAt=0,lineEnd=0,line=null,started=false
   const caption=document.createElement('output')
   caption.className='mutter'
@@ -53,11 +57,7 @@ export function sound(camera) {
   window.addEventListener('keydown',e=>{
     if(e.metaKey||e.ctrlKey||e.altKey||e.repeat)return
     unlock()
-    // Temporary bite control for the free-flight scene.
-    if(e.code==='KeyB' && ctx && ctx.currentTime>=nextBite){
-      const {x,y,z}=camera.position
-      if(Math.hypot(x,y-1,z+.21)<.77)bite=true
-    }
+    if(e.code==='KeyB' && camera.userData.onPianist && ctx && ctx.currentTime>=nextBite)bite=true
     if(e.code==='KeyM'){
       muted=!muted
       if(muted)quiet()
@@ -73,7 +73,7 @@ export function sound(camera) {
   })
   function mutter(index,now){
     const recorded=voice && slices[index]
-    line=index===-1?biteLine:lines[index]
+    line=index===-1?lastBiteLine:lines[index]
     lineAt=now+.36
     lineEnd=lineAt+line.duration
     spoken=false
@@ -117,9 +117,11 @@ export function sound(camera) {
     bite=false
     if(bitten){
       nextBite=now+3
+      const choices=biteLines.filter(reply=>reply!==lastBiteLine)
+      lastBiteLine=choices[Math.floor(Math.random()*choices.length)]
       mutter(-1,now)
     }
-    const event=step(now,bitten?biteLine.duration+.65:0)
+    const event=step(now,bitten?lastBiteLine.duration+.65:0)
     if(event){
       if(event.bass){
         piano(event.bass,.44,event.bassDuration)
@@ -132,7 +134,7 @@ export function sound(camera) {
     if(pending && now>=lineAt){
       pending=false
       if(!muted && !document.hidden && now<lineEnd){
-        speech?.say(line.text,line.rate,volume)
+        speech?.say(line.spokenText ?? line.text,line.rate,volume)
       }
     }
     if(speech?.speaking)spoken=true

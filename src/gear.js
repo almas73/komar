@@ -4,7 +4,7 @@ import { box, group, rod, wire, paint, batch, canvasMap, mesh, oval } from './mo
 const rubber=0x16161e, frame=paint(0x555761,.41,.63), silver=paint(0xcbced1,.33,.65)
 const casing=paint(0x292933,.46,.15)
 
-export function piano(scene) {
+export function piano(scene,scenery) {
   // The base of the case sits on the thighs, rising slightly towards the knees.
   const lap=group(scene,0,.646,.177)
   lap.rotation.x=-.055
@@ -56,7 +56,7 @@ export function piano(scene) {
     instrument.add(key)
   }
   batch(p)
-  const pedal=group(scene)
+  const pedal=group(scenery)
   wire(pedal,rubber,[[.51,.7,.345],[.53,.51,.423],[.39,.07,.48],[.277,.009,.453],[.08,.007,.424],[-.05,.006,.325],[-.131,.009,.32]],.004)
   box(pedal,rubber,-.13,.018,.29,.075,.035,.156,.01)
   box(pedal,silver,-.13,.039,.291,.051,.012,.121,.004).rotation.x=-.085

@@ -1,18 +1,56 @@
 import * as T from 'three'
-import { elevation } from './forest.js'
+import { solidWorld } from './collisions.js'
+import { mosquito } from './mosquito.js'
+import { surfaceWalker } from './surface.js'
 
-export function flight(camera,canvas) {
+export function flight(camera,canvas,scene,person,keyboard,scenery) {
+  const {insect,animate}=mosquito(scene)
+  const solids=solidWorld(scenery)
+  const walker=surfaceWalker(person,keyboard,solids)
+  const pilot=new T.Object3D()
+  pilot.rotation.order='YXZ'
+  const position=insect.position
+  const right=new T.Vector3(),back=new T.Vector3(),offset=new T.Vector3()
+  const frame=new T.Matrix4(),view=new T.Quaternion(),pitch=new T.Quaternion()
+  const axisX=new T.Vector3(1,0,0),center=new T.Vector3(0,.8,-.19)
+  let crawlPitch=-.67,launch=0,clock=0,armLength=.05
+  function mode(landed){
+    camera.userData.landed=landed
+    camera.userData.onPianist=walker.onPianist
+    document.querySelector('#movement').textContent=landed?'Crawl':'Fly'
+    document.querySelector('#lift').textContent=landed?'Take off':'Up'
+    document.querySelector('#descend').hidden=landed
+    document.querySelector('#bite').hidden=!walker.onPianist
+    document.querySelector('[data-key="Space"]').setAttribute('aria-label',landed?'Take off':'Ascend')
+  }
   const held=new Set()
   const stick=new T.Vector2(),move=new T.Vector3(),velocity=new T.Vector3()
   camera.rotation.order='YXZ'
   function reset(){
-    camera.position.set(2.03,1.98,1.28)
-    camera.lookAt(0,.68,.08)
+    walker.release()
+    mode(false)
+    launch=0
+    armLength=.05
+    position.set(1.77,1.76,1.11)
+    camera.position.copy(position)
+    camera.lookAt(.035,.91,-.23)
+    pilot.quaternion.copy(camera.quaternion)
+    insect.quaternion.copy(pilot.quaternion)
     velocity.setScalar(0)
   }
   reset()
   function key(code,down){
     if(down && code==='KeyR')reset()
+    if(down && code==='Space' && walker.attached && !held.has(code)){
+      // Push away from the contact, even when looking straight into an arm.
+      launch=.16
+      velocity.copy(walker.normal).multiplyScalar(.57)
+      back.set(0,0,-1).applyQuaternion(camera.quaternion)
+      if(Math.hypot(back.x,back.z)>.035)pilot.rotation.y=Math.atan2(-back.x,-back.z)
+      pilot.rotation.x=T.MathUtils.clamp(Math.asin(T.MathUtils.clamp(back.y,-1,1)),-.62,.62)
+      walker.release()
+      mode(false)
+    }
     if(down)held.add(code)
     else held.delete(code)
     for(const tag of document.querySelectorAll('kbd')){
@@ -34,8 +72,13 @@ export function flight(camera,canvas) {
   const look=document.querySelector('#look')
   const locked=()=>document.pointerLockElement===canvas
   const rotate=(dx,dy,speed)=>{
-    camera.rotation.y-=dx*speed
-    camera.rotation.x=T.MathUtils.clamp(camera.rotation.x-dy*speed,-1.56,1.56)
+    if(walker.attached){
+      walker.forward.applyAxisAngle(walker.normal,-dx*speed)
+      crawlPitch=T.MathUtils.clamp(crawlPitch-dy*speed,-1.4,-.12)
+    }else{
+      pilot.rotation.y-=dx*speed
+      pilot.rotation.x=T.MathUtils.clamp(pilot.rotation.x-dy*speed,-1.56,1.56)
+    }
   }
   let drag=null
   canvas.addEventListener('pointerdown',e=>{
@@ -77,13 +120,58 @@ export function flight(camera,canvas) {
   return dt=>{
     const dx=held.has('KeyD')-held.has('KeyA')+stick.x
     const dz=held.has('KeyS')-held.has('KeyW')+stick.y
-    move.set(dx,0,dz).applyQuaternion(camera.quaternion)
-    move.y+=held.has('Space')-(held.has('ShiftLeft')||held.has('ShiftRight'))
-    move.clampLength(0,1).multiplyScalar(1.56)
-    velocity.lerp(move,1-Math.exp(-14*dt))
-    const p=camera.position.addScaledVector(velocity,dt)
-    const radius=Math.hypot(p.x,p.z)
-    if(radius>12){p.x*=12/radius;p.z*=12/radius}
-    p.y=T.MathUtils.clamp(p.y,elevation(p.x,p.z)+.075,10)
+    clock+=dt
+    person.updateMatrixWorld()
+    keyboard.updateMatrixWorld()
+    const nearby=position.distanceToSquared(center)<1.7
+    let speed=0
+    if(!walker.attached){
+      const range=position.distanceTo(center)
+      const cruise=T.MathUtils.smoothstep(range,.31,1.32)
+      move.set(dx,0,dz).applyQuaternion(pilot.quaternion)
+      move.y+=held.has('Space')-(held.has('ShiftLeft')||held.has('ShiftRight'))
+      move.clampLength(0,1).multiplyScalar(.34+1.22*cruise)
+      if(launch>0)launch=Math.max(0,launch-dt)
+      else velocity.lerp(move,1-Math.exp(-15*dt))
+      const travel=move.copy(velocity).multiplyScalar(dt)
+      solids.slide(position,travel,velocity)
+      if(nearby && walker.land(position,travel,pilot.quaternion,launch>0)){
+        launch=0
+        velocity.setScalar(0)
+        crawlPitch=-.67
+        mode(true)
+      }else{
+        position.add(travel)
+        const r=Math.hypot(position.x,position.z)
+        if(r>12){position.x*=12/r;position.z*=12/r}
+        position.y=Math.min(position.y,10)
+        speed=velocity.length()
+        insect.quaternion.slerp(pilot.quaternion,1-Math.exp(-19*dt))
+        view.copy(pilot.quaternion)
+      }
+    }
+    if(walker.attached){
+      speed=walker.crawl(dx,dz,dt)
+      if(camera.userData.onPianist!==walker.onPianist)mode(true)
+      const {normal,forward,point}=walker
+      position.copy(point).addScaledVector(normal,.00206)
+      right.crossVectors(forward,normal)
+      frame.makeBasis(right,normal,back.copy(forward).negate())
+      view.setFromRotationMatrix(frame)
+      insect.quaternion.slerp(view,1-Math.exp(-28*dt))
+      view.multiply(pitch.setFromAxisAngle(axisX,crawlPitch))
+    }
+    animate(dt,walker.attached,speed,dx)
+
+    // A five-centimetre chase camera, eased into the local surface frame.
+    camera.quaternion.slerp(view,1-Math.exp(-(walker.attached||launch?12:28)*dt))
+    const bob=walker.attached?0:.00046*Math.sin(clock*8)
+    offset.set(0,.008+bob,.049).applyQuaternion(camera.quaternion)
+    const desired=offset.length()
+    offset.normalize()
+    const clearance=solids.cameraDistance(position,offset,desired)
+    const room=nearby?walker.cameraDistance(position,offset,clearance):clearance
+    armLength=Math.min(room,T.MathUtils.damp(armLength,room,12,dt))
+    camera.position.copy(position).addScaledVector(offset,armLength)
   }
 }
