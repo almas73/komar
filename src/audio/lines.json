@@ -11,6 +11,12 @@
     {"id":"why","text":"Ну как так-то?!","stress":"Ну к+ак т+ак-то?!","rate":0.91,"duration":1.56}
   ],
   "fall": {"id":"fall","text":"Сука, бля!","stress":"С+ука, бл+я!","rate":1.03,"duration":1.2},
+  "hoodieBite": [
+    {"id":"uz-jin","text":"E, jin ursin!","stress":"Э, дж+ин +урсин!"},
+    {"id":"uz-onangni","text":"E, onangni sikay!","stress":"Э, он+ангни сик+ай!"},
+    {"id":"uz-lanat","text":"Padaringga la’nat!","stress":"Падар+ингга ла-н+ат!"},
+    {"id":"uz-chivin","text":"Haromi chivin!","stress":"Харом+и чив+ин!"}
+  ],
   "bite": [
     {"id":"mosquito","text":"Ебучий комар!","stress":"Еб+учий ком+ар!","rate":1.06,"duration":1.52},
     {"id":"zaebal","text":"Заебал!","stress":"Заеб+ал!","rate":0.96,"duration":1.12},

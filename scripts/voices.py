@@ -1,4 +1,4 @@
-"""Render the pianist's Russian lines once, outside the browser."""
+"""Render the game's dialogue once, outside the browser."""
 import json
 import os
 from pathlib import Path
@@ -38,10 +38,14 @@ def render(speaker, only=None):
     generated = ASSETS / "generated"
     generated.mkdir(exist_ok=True)
     with torch.inference_mode():
-        for entry in lines["bite"] + lines["practice"] + [lines["fall"]]:
-            if only and entry["id"] != only:
+        pianist = lines["bite"] + lines["practice"] + [lines["fall"]]
+        for entry in pianist + lines["hoodieBite"]:
+            hoodie = entry in lines["hoodieBite"]
+            if only == "hoodie" and not hoodie:
                 continue
-            audio = model.apply_tts(text=entry["stress"], speaker=speaker, sample_rate=RATE,
+            if only and only != "hoodie" and entry["id"] != only:
+                continue
+            audio = model.apply_tts(text=entry["stress"], speaker="aidar" if hoodie else speaker, sample_rate=RATE,
                                     put_accent=False, put_yo=False).detach().cpu().flatten()
             # Leave a short tail and remove long pauses from the model output.
             peak = float(audio.abs().max())

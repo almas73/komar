@@ -88,7 +88,7 @@ const keys=piano(keyboard,scenery)
 const {play,fall,arms}=pianist(person,keys,glow)
 const guest=hoodie(scene)
 const performanceAudio=sound(camera)
-const meal=feeding(id=>{if(id==='pianist')performanceAudio.bite()})
+const meal=feeding(performanceAudio.bite)
 let swat
 const finale=ending(camera,chair,keyboard,fall,performanceAudio,guest)
 const player=flight(camera,canvas,scene,person,keyboard,scenery,chair,guest.root,meal,()=>{

@@ -16,7 +16,7 @@ export function sound(camera) {
   const clips=new Map()
   const speech=russianSpeech()
   function loadLines(){
-    for(const reply of [...lines,...biteLines,dialogue.fall]){
+    for(const reply of [...lines,...biteLines,...dialogue.hoodieBite,dialogue.fall]){
       const url=generated[`./audio/generated/${reply.id}.wav`]
       if(!url)continue
       fetch(url).then(r=>r.arrayBuffer()).then(data=>ctx.decodeAudioData(data))
@@ -26,8 +26,27 @@ export function sound(camera) {
         }).catch(()=>console.warn('Could not load voice line',reply.id))
     }
   }
+  let hoodieSource=null,lastHoodieLine=null
+  function hoodieBite(){
+    if(!ctx || muted || document.hidden)return
+    const choices=dialogue.hoodieBite.filter(reply=>reply!==lastHoodieLine && clips.has(reply.id))
+    if(!choices.length)return
+    lastHoodieLine=choices[Math.floor(Math.random()*choices.length)]
+    hoodieSource?.stop()
+    const source=ctx.createBufferSource()
+    source.buffer=clips.get(lastHoodieLine.id)
+    // The pianist's entire mix fades out if he falls first.
+    const gain=ctx.createGain()
+    gain.gain.value=.85
+    source.connect(gain).connect(ctx.destination)
+    source.onended=()=>{if(hoodieSource===source)hoodieSource=null}
+    hoodieSource=source
+    source.start(ctx.currentTime+.1)
+  }
   let pending=false,spoken=false
   function quiet(){
+    hoodieSource?.stop()
+    hoodieSource=null
     pending=false
     speech?.stop()
   }
@@ -222,5 +241,9 @@ export function sound(camera) {
     shoutSource=source
     source.start()
   }
-  return {update,stop,shout,impact,cancelFall,bite(){bite=true}}
+  function react(target){
+    if(target==='hoodie')hoodieBite()
+    else if(target==='pianist')bite=true
+  }
+  return {update,stop,shout,impact,cancelFall,bite:react}
 }
