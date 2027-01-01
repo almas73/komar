@@ -142,7 +142,7 @@ export function flight(camera,canvas,scene,person,keyboard,scenery,meal,onReset)
     frame.makeBasis(right,walker.normal,back.copy(walker.forward).negate())
     insect.quaternion.setFromRotationMatrix(frame)
     position.copy(walker.point).addScaledVector(walker.normal,.00032)
-    flatten()
+    flatten(meal.fill)
   }
   function update(dt){
     if(meal.won){

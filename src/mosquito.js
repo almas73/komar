@@ -1,3 +1,4 @@
+import { crushedMosquito } from './crushed.js'
 import * as T from 'three'
 import { group, rod, oval, wire, batch, mesh } from './model.js'
 
@@ -5,7 +6,9 @@ import { group, rod, oval, wire, batch, mesh } from './model.js'
 export function mosquito(scene) {
   const insect=group(scene)
   insect.scale.setScalar(.001)
-  const body=group(insect)
+  const live=group(insect)
+  const body=group(live)
+  const crushed=crushedMosquito(insect)
   const shell=new T.MeshStandardMaterial({color:0x292129,roughness:.39,emissive:0x130e14})
   const markings=new T.MeshStandardMaterial({color:0xead5a5,emissive:0x473324})
   const eyes=new T.MeshStandardMaterial({color:0x342134,roughness:.18,emissive:0x260c1d})
@@ -43,7 +46,7 @@ export function mosquito(scene) {
   shape.bezierCurveTo(1,.47,5.95,1.3,6.25,.22)
   shape.bezierCurveTo(6.45,-.86,2.68,-1.14,0,0)
   for(const s of [-1,1]){
-    const wing=group(insect,s*.41,.52,-.22)
+    const wing=group(live,s*.41,.52,-.22)
     const blade=group(wing)
     blade.scale.x=s
     const surface=mesh(blade,new T.ShapeGeometry(shape),film)
@@ -55,7 +58,7 @@ export function mosquito(scene) {
     }
     wings.push({wing,s})
     for(let i=0;i<3;i++){
-      const leg=group(insect,s*.42,-.22,(i-1)*.48)
+      const leg=group(live,s*.42,-.22,(i-1)*.48)
       const knee=[s*(1.65+i*.28),.48+i*.22,(i-1)*1.47]
       const ankle=[s*(2.16+i*.58),-1.75,(i-1)*(2.43+i*.64)]
       const toe=[s*(2.58+i*.67),-1.85,ankle[2]+(i-1)*.95]
@@ -72,7 +75,8 @@ export function mosquito(scene) {
   insect.traverse(m=>{m.castShadow=false;m.receiveShadow=false})
   let cycle=0,phase=0,fold=0,drinking=0
   function animate(dt,landed,speed,side,meal){
-    imprint.visible=false
+    live.visible=true
+    crushed.hide()
     fold=T.MathUtils.damp(fold,landed?1:0,24,dt)
     cycle+=dt*Math.min(60,speed*880)
     phase+=dt*104
@@ -102,31 +106,10 @@ export function mosquito(scene) {
       leg.rotation.z=s*(-.21*(1-fold)+Math.max(0,Math.cos(beat))*.19*walk)
     }
   }
-  // A broken contact shadow stays in the exact tangent plane of the hit.
-  const imprint=group(insect)
-  const stain=new T.MeshBasicMaterial({color:0x630e16,transparent:true,opacity:.65,depthWrite:false})
-  oval(imprint,stain,0,-1.9,1.2,1.48,.045,2.28,18)
-  for(let i=0;i<10;i++){
-    const angle=i*2.4,r=1.6+(i%4)*.48
-    const spot=oval(imprint,stain,Math.sin(angle)*r,-1.87,1.1+Math.cos(angle)*r,.09+.05*(i%3),.04,.14+.085*(i%4),8)
-    spot.rotation.y=angle
-  }
-  batch(imprint)
-  imprint.traverse(m=>{m.castShadow=m.receiveShadow=false})
-  imprint.visible=false
-  function flatten(){
-    imprint.visible=true
-    // Flatten along the contact normal, leaving the wing outlines visible.
-    insect.scale.set(.00132,.00013,.0011)
-    body.rotation.set(0,0,-.18)
-    body.position.y=0
-    for(const {wing,s} of wings){
-      wing.rotation.set(-.04,-s*(s>0?.31:.71),s*.045,'YXZ')
-    }
-    for(const {leg,s,i} of legs){
-      leg.rotation.set((i-1)*.36,s*(i-1)*.12,s*.19)
-    }
-    film.opacity=.74
+  function flatten(fill){
+    live.visible=false
+    insect.scale.set(.00138,.001,.00138)
+    crushed.show(fill)
   }
   return {insect,animate,flatten}
 }
