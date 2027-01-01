@@ -3,7 +3,7 @@ import { group, mesh, batch, oval, rod, form, box, wire, v, tau, canvasMap, pain
 import { lock } from './portrait.js'
 
 const red=0xb91e33, rib=0x93172b, piping=0xde3744, dark=0x541221
-const slate=0x474b54, charcoal=0x252830, skin=0xe4af88, hair=0x412a20
+const slate=0x474b54, charcoal=0x252830, skin=0xdba489, hair=0x251c1c
 const smooth=T.MathUtils.smoothstep
 const up=v(0,1,0)
 
@@ -11,9 +11,9 @@ const up=v(0,1,0)
 function hood(head){
   const rows=[
     [-.236,.12,.139,-.017,.05],[-.196,.136,.151,-.02,.32],
-    [-.139,.144,.156,-.025,.62],[-.083,.137,.161,-.019,.81],
-    [-.01,.137,.168,-.014,.85],[.064,.136,.163,-.009,.79],
-    [.113,.121,.149,-.006,.68],[.146,.092,.124,-.007,.51],
+    [-.139,.144,.156,-.025,.69],[-.083,.137,.161,-.019,.98],
+    [-.01,.137,.168,-.014,1.17],[.064,.136,.163,-.009,1.04],
+    [.113,.124,.149,-.006,.88],[.146,.092,.124,-.007,.64],
     [.164,.055,.093,-.008,.28],[.179,.009,.04,-.018,0]
   ]
   const positions=[],indices=[],trim=[],n=28
@@ -46,37 +46,108 @@ function hood(head){
   wire(head,rib,[[0,.149,.108],[0,.183,.008],[0,.157,-.11],[0,.046,-.177],[0,-.125,-.18]],.003)
 }
 
-function face(head){
-  form(head,new T.MeshStandardMaterial({color:skin,roughness:.86}),[
-    [-.144,.034,.039,.057],[-.136,.052,.062,.046],[-.115,.073,.081,.03],
-    [-.082,.086,.097,.016],[-.055,.094,.101,.011],[-.033,.099,.101,.007],
-    [-.014,.099,.099,.004],[.009,.101,.11,.001],[.068,.1,.109],
-    [.118,.086,.09],[.145,.059,.066],[.153,.027,.03]
-  ],36)
-  for(const s of [-1,1]){
-    const eye=group(head,.04*s,-.014,.094)
-    eye.rotation.y=.37*s
-    oval(eye,0xe5d6c6,0,0,0,.02,.006,.005,16)
-    oval(eye,0x583f29,-.002,-.001,.004,.006,.0056,.002)
-    oval(eye,0x211b18,-.002,0,.006,.0037,.004,.001)
-    oval(eye,0xffefc6,-.004,.001,.007,.0012,.0012,.0006,8)
-    wire(eye,0x5a392b,[[-.02,0,0],[-.007,.005,.005],[.008,.006,.004],[.021,.001,0]],.0016)
-    lock(eye,0x62412d,[[-s*.026,.014,.014],[-s*.008,.018,.014],[s*.016,.022,.01],[s*.031,.017,.004]],.005,.003)
-    oval(head,0xd69978,.013*s,-.053,.114,.01,.007,.01)
-    oval(head,0x754332,.012*s,-.057,.122,.004,.002,.002)
-    lock(head,0xb46957,[[0,-.08,.114],[s*.008,-.079,.114],[s*.02,-.081,.11],[s*.026,-.083,.108]],.003,.003)
+// Horizontal sections in millimetres, from the chin to the crown.
+const sections=[
+  [-146,18,27,57],[-142,34,42,56],[-134,49,57,48],[-120,66,73,35],
+  [-106,76,85,22],[-88,82,95,16],[-65,87,99,13],[-38,96,104,7],
+  [-21,99,105,5],[3,99,105,4],[32,101,108,3],[67,100,107,1],
+  [98,92,97,0],[121,75,79,-1],[143,46,49,-4],[150,16,24,-6]
+]
+function section(y){
+  const i=Math.max(1,sections.findIndex(row=>row[0]>=y))
+  const a=sections[i-1],b=sections[i]
+  return a.map((n,k)=>T.MathUtils.lerp(n,b[k],(y-a[0])/(b[0]-a[0])))
+}
+const bell=x=>Math.exp(-x*x)
+function relief(x,y){
+  const side=Math.abs(x)
+  const socket=bell((side-41)/24)*bell((y-5)/14)
+  const cheek=bell((side-58)/29)*bell((y+24)/25)
+  const brow=bell((side-42)/30)*bell((y-25)/10)
+  const bridge=bell(x/12)*bell((y+18)/36)
+  const nose=bell(x/16)*bell((y+41)/12)
+  const nostril=bell((side-17)/8)*bell((y+47)/8)
+  const chin=bell(x/32)*bell((y+124)/15)
+  return 7*cheek+4*brow-6*socket+14*bridge+21*nose+12*nostril+4*chin
+    -3*bell(x/21)*bell((y+105)/5)
+}
+function depth(x,y){
+  const [,w,d,z]=section(y)
+  return (z+d*Math.sqrt(Math.max(0,1-(x/w)**2))+relief(x,y))*.001
+}
+
+function complexion(head){
+  const rows=[]
+  for(let y=-146;y<=150;y+=4)rows.push(section(y).map(n=>n*.001))
+  const face=form(head,new T.MeshStandardMaterial({vertexColors:true,roughness:.82}),rows,88)
+  const pos=face.geometry.attributes.position,colors=[]
+  const base=new T.Color(skin),shade=new T.Color(0x754639),beard=new T.Color(0x55403a)
+  const flush=new T.Color(0xd58370),color=new T.Color()
+  for(let i=0;i<pos.count;i++){
+    const x=Math.abs(pos.getX(i))*1000,y=pos.getY(i)*1000,z=pos.getZ(i)*1000
+    color.copy(base)
+    if(z>0){
+      pos.setZ(i,(z+relief(x,y)*smooth(z,0,46))*.001)
+      const socket=bell((x-41)/27)*bell((y-6)/17)
+      const cheek=bell((x-60)/23)*bell((y+29)/23)
+      const jaw=smooth(-y+.78*x,103,129)
+      const stubble=jaw+.47*bell(x/32)*bell((y+74)/8)
+      color.lerp(flush,.48*cheek+.35*bell(x/25)*bell((y+44)/14))
+        .lerp(shade,.42*socket+.16*bell(x/22)*bell((y+55)/7))
+        .lerp(beard,stubble*(.29+.071*Math.sin(i*63.71)))
+    }
+    colors.push(color.r,color.g,color.b)
   }
-  form(head,skin,[[-.06,.009,.008,.115],[-.053,.015,.016,.121],
-    [-.044,.013,.016,.119],[-.018,.009,.01,.106],[.007,.012,.008,.105]],16)
-  oval(head,0x512a24,0,-.084,.112,.023,.0045,.0035,16)
-  oval(head,0xc37a63,0,-.09,.111,.021,.004,.005,16)
-  oval(head,hair,0,.099,-.003,.108,.062,.124,20)
-  for(let i=0;i<10;i++){
-    const x=(i-4.5)*.019,z=.113-3*x*x
-    lock(head,[hair,0x503326,0x604030][i%3],[
-      [.034+x*.55,.145,.048],[x+.024,.112,z-.011],[x,.079,z],
-      [x-.017,.048+.019*Math.sin(i*1.32)+.14*x,z-.003]
-    ],.015,.009)
+  face.geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  face.geometry.computeVertexNormals()
+}
+
+function features(head,s){
+  const eye=group(head,.041*s,.005+.001*s,depth(41,5)-.0007)
+  eye.rotation.y=.40*s
+  eye.rotation.z=.068*s
+  oval(eye,0xe0d4c6,0,0,0,.0195,.0086,.0068,20)
+  oval(eye,0x2c1b16,-s*.0008,0,.0052,.0086,.0085,.0023,18)
+  oval(eye,0x533522,-s*.0008,0,.0063,.0072,.0072,.0018,16)
+  oval(eye,0x160e0e,-s*.0008,.0003,.0077,.0046,.0048,.001,16)
+  oval(eye,0xfff1d4,-.003,.003,.0087,.0015,.00135,.0007,8)
+  lock(eye,0x56332b,[[-s*.02,-.002,-.001],[-s*.009,.007,.004],
+    [s*.005,.009,.004],[s*.016,.005,.001],[s*.021,.001,-.001]],.0018,.0014)
+  lock(eye,0xbf846c,[[-s*.019,-.002,0],[-s*.007,-.008,.004],
+    [s*.009,-.007,.003],[s*.02,.001,-.002]],.0019,.0015)
+  const line=(x,y,lift=1)=>[s*x*.001,y*.001,depth(x,y)+lift*.001]
+  lock(head,0x945f50,[line(21,9),line(34,18),line(50,19),line(64,11)],.00135,.001)
+  lock(head,0x442b24,[line(16,25),line(29,30),line(47,32),line(61,29),line(78,19)],.0047,.002)
+  lock(head,0x604034,[line(18,30),line(38,35),line(57,33),line(70,26)],.002,.0014)
+  oval(head,0x703e33,...line(16,-51,.2),.0054,.0024,.0026).rotation.z=s*.24
+  lock(head,0xa75851,[line(0,-82),line(9,-80),line(21,-82),line(32,-83)],.0034,.0026)
+  lock(head,0xc97d72,[line(0,-90),line(12,-89),line(23,-86),line(32,-83)],.0045,.003)
+  lock(head,0x602d2b,[line(0,-85,3),line(12,-84,3),line(25,-83,2),line(33,-84)],.00165,.0012)
+  const ear=group(head,s*.099,-.023,.002)
+  oval(ear,skin,0,0,0,.015,.037,.019)
+  oval(ear,0xae6a57,s*.008,.003,.009,.008,.024,.012)
+  const white=paint(0xf7f5f1,.37)
+  oval(ear,white,s*.003,-.014,.02,.012,.012,.014)
+  rod(ear,white,[s*.007,-.013,.03],[s*.003,-.039,.035],.0056,.0046,12)
+  oval(ear,0x555155,s*.009,-.014,.032,.003,.0018,.001,8)
+}
+
+function face(head){
+  complexion(head)
+  for(const s of [-1,1])features(head,s)
+  // Layer the uneven bangs over a dark crown, leaving the temples exposed.
+  oval(head,hair,0,.097,-.004,.111,.072,.125,24)
+  for(let i=0;i<23;i++){
+    const x=(i-11)*.009,z=.116-4.6*x*x
+    const tip=.05+.011*Math.sin(i*2.34)+.009*Math.sin(i*.59)-2*x*x
+    const sweep=.009*Math.sin(i*.37)-.004
+    lock(head,[hair,0x362523,0x291e1d,0x40302b][i%4],[
+      [.014+x*.52,.152,.05],[x*.88+.009,.119,z-.008],
+      [x-sweep,.083,z+.002],[x+sweep,tip,z-.002]
+    ],.009+.003*Math.cos(i*5),.007)
+  }
+  for(const s of [-1,1]){
+    lock(head,hair,[[s*.076,.116,.049],[s*.1,.062,.032],[s*.1,.014,.021],[s*.096,-.015,.021]],.014,.008,[s,0,.4])
   }
   hood(head)
 }
