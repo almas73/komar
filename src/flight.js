@@ -3,7 +3,7 @@ import { solidWorld } from './collisions.js'
 import { mosquito } from './mosquito.js'
 import { surfaceWalker } from './surface.js'
 
-export function flight(camera,canvas,scene,person,keyboard,scenery) {
+export function flight(camera,canvas,scene,person,keyboard,scenery,meal) {
   const {insect,animate}=mosquito(scene)
   const solids=solidWorld(scenery)
   const walker=surfaceWalker(person,keyboard,solids)
@@ -13,20 +13,21 @@ export function flight(camera,canvas,scene,person,keyboard,scenery) {
   const right=new T.Vector3(),back=new T.Vector3(),offset=new T.Vector3()
   const frame=new T.Matrix4(),view=new T.Quaternion(),pitch=new T.Quaternion()
   const axisX=new T.Vector3(1,0,0),center=new T.Vector3(0,.8,-.19)
-  let crawlPitch=-.67,launch=0,clock=0,armLength=.05
+  let crawlPitch=-.67,launch=0,clock=0,armLength=.05,zoom=1
   function mode(landed){
     camera.userData.landed=landed
     camera.userData.onPianist=walker.onPianist
     document.querySelector('#movement').textContent=landed?'Crawl':'Fly'
     document.querySelector('#lift').textContent=landed?'Take off':'Up'
     document.querySelector('#descend').hidden=landed
-    document.querySelector('#bite').hidden=!walker.onPianist
+    meal.contact(walker.onPianist)
     document.querySelector('[data-key="Space"]').setAttribute('aria-label',landed?'Take off':'Ascend')
   }
   const held=new Set()
   const stick=new T.Vector2(),move=new T.Vector3(),velocity=new T.Vector3()
   camera.rotation.order='YXZ'
   function reset(){
+    meal.reset()
     walker.release()
     mode(false)
     launch=0
@@ -41,8 +42,11 @@ export function flight(camera,canvas,scene,person,keyboard,scenery) {
   reset()
   function key(code,down){
     if(down && code==='KeyR')reset()
+    if(meal.won)return
+    if(down && code==='KeyB' && !held.has(code))meal.tap()
     if(down && code==='Space' && walker.attached && !held.has(code)){
       // Push away from the contact, even when looking straight into an arm.
+      meal.takeOff()
       launch=.16
       velocity.copy(walker.normal).multiplyScalar(.57)
       back.set(0,0,-1).applyQuaternion(camera.quaternion)
@@ -69,9 +73,11 @@ export function flight(camera,canvas,scene,person,keyboard,scenery) {
     held.clear();stick.set(0,0);velocity.setScalar(0)
     key('',false)
   })
+  document.querySelector('#replay').onclick=reset
   const look=document.querySelector('#look')
   const locked=()=>document.pointerLockElement===canvas
   const rotate=(dx,dy,speed)=>{
+    if(meal.won)return
     if(walker.attached){
       walker.forward.applyAxisAngle(walker.normal,-dx*speed)
       crawlPitch=T.MathUtils.clamp(crawlPitch-dy*speed,-1.4,-.12)
@@ -105,6 +111,10 @@ export function flight(camera,canvas,scene,person,keyboard,scenery) {
   if(!document.fullscreenEnabled)full.hidden=true
   full.onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()
   for(const button of document.querySelectorAll('[data-key]')){
+    if(button.dataset.key==='KeyB'){
+      button.onpointerdown=e=>{e.preventDefault();meal.tap()}
+      continue
+    }
     button.onpointerdown=e=>{button.setPointerCapture(e.pointerId);key(button.dataset.key,true)}
     button.onlostpointercapture=()=>key(button.dataset.key,false)
   }
@@ -118,6 +128,12 @@ export function flight(camera,canvas,scene,person,keyboard,scenery) {
   pad.onpointermove=e=>{if(pad.hasPointerCapture(e.pointerId))joystick(e)}
   pad.onlostpointercapture=()=>{stick.set(0,0);pad.firstChild.style.transform=''}
   return dt=>{
+    if(meal.won){
+      position.y+=dt*.26
+      position.z+=dt*.14
+      animate(dt,false,.3,0,meal)
+      return
+    }
     const dx=held.has('KeyD')-held.has('KeyA')+stick.x
     const dz=held.has('KeyS')-held.has('KeyW')+stick.y
     clock+=dt
@@ -151,7 +167,7 @@ export function flight(camera,canvas,scene,person,keyboard,scenery) {
       }
     }
     if(walker.attached){
-      speed=walker.crawl(dx,dz,dt)
+      speed=meal.active?walker.crawl(0,0,dt):walker.crawl(dx,dz,dt)
       if(camera.userData.onPianist!==walker.onPianist)mode(true)
       const {normal,forward,point}=walker
       position.copy(point).addScaledVector(normal,.00206)
@@ -161,12 +177,23 @@ export function flight(camera,canvas,scene,person,keyboard,scenery) {
       insect.quaternion.slerp(view,1-Math.exp(-28*dt))
       view.multiply(pitch.setFromAxisAngle(axisX,crawlPitch))
     }
-    animate(dt,walker.attached,speed,dx)
+    meal.update(dt)
+    animate(dt,walker.attached,speed,dx,meal)
+    if(meal.won){
+      held.clear()
+      stick.set(0,0)
+      walker.release()
+      mode(false)
+      if(locked())document.exitPointerLock()
+      return
+    }
 
     // A five-centimetre chase camera, eased into the local surface frame.
     camera.quaternion.slerp(view,1-Math.exp(-(walker.attached||launch?12:28)*dt))
     const bob=walker.attached?0:.00046*Math.sin(clock*8)
     offset.set(0,.008+bob,.049).applyQuaternion(camera.quaternion)
+    zoom=T.MathUtils.damp(zoom,meal.active?.76:1,10,dt)
+    offset.multiplyScalar(zoom)
     const desired=offset.length()
     offset.normalize()
     const clearance=solids.cameraDistance(position,offset,desired)

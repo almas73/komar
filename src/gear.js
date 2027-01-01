@@ -80,7 +80,7 @@ export function camp(scene) {
   }
   rod(stand,rubber,[0,.359,-.158],[0,.359,.158],.04)
   for(const z of [-.158,.158])rod(stand,silver,[0,.359,z-.005],[0,.359,z+.005],.015)
-  const chair=group(g,0,0,-.247)
+  const chair=group(scene,0,0,-.247)
   const fabric=0x22242b, seam=0x50515a
   for(const s of [-1,1]){
     const x=.267*s
@@ -125,5 +125,7 @@ export function camp(scene) {
     oval(g,rubber,x,.134,z+.011,.009,.001,.011)
     rod(g,0xd7ad66,[x,.034,z],[x,.04,z],.0347)
   }
+  batch(chair)
   batch(g)
+  return chair
 }

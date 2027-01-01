@@ -30,7 +30,7 @@ export function sound(camera) {
     speech?.stop()
   }
   const step=practice(lines),silentPractice=practice(lines)
-  let bite=false, nextBite=0, lastBiteLine=null
+  let bite=false, lastBiteLine=null
   let lineAt=0,lineEnd=0,line=null,started=false
   const caption=document.createElement('output')
   caption.className='mutter'
@@ -57,7 +57,6 @@ export function sound(camera) {
   window.addEventListener('keydown',e=>{
     if(e.metaKey||e.ctrlKey||e.altKey||e.repeat)return
     unlock()
-    if(e.code==='KeyB' && camera.userData.onPianist && ctx && ctx.currentTime>=nextBite)bite=true
     if(e.code==='KeyM'){
       muted=!muted
       if(muted)quiet()
@@ -98,7 +97,7 @@ export function sound(camera) {
     quiet()
     ctx?.close()
   })
-  return time=>{
+  function update(time){
     state.event=null
     if(!ctx || ctx.state!=='running'){
       if(!started){
@@ -116,9 +115,8 @@ export function sound(camera) {
     panner.pan.setTargetAtTime(.75*(z*Math.sin(yaw)-x*Math.cos(yaw))/Math.max(.5,distance),now,.05)
     master.gain.setTargetAtTime(muted?0:volume*.83,now,.04)
     const bitten=bite && now>=lineEnd
-    bite=false
     if(bitten){
-      nextBite=now+3
+      bite=false
       const choices=biteLines.filter(reply=>reply!==lastBiteLine)
       lastBiteLine=choices[Math.floor(Math.random()*choices.length)]
       mutter(-1,now)
@@ -147,4 +145,13 @@ export function sound(camera) {
     if(!caption.hidden && caption.textContent!==line.text)caption.textContent=line.text
     return state
   }
+  function stop(){
+    quiet()
+    bite=false
+    line=null
+    lineEnd=0
+    caption.hidden=true
+    if(ctx)master.gain.setTargetAtTime(0,ctx.currentTime,.09)
+  }
+  return {update,stop,bite(){bite=true}}
 }

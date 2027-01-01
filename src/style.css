@@ -31,3 +31,57 @@ nav svg { width:18px }
 @media(max-width:670px){nav {font-size:10px;gap:7px} kbd {font-size:9px;min-width:15px;height:19px;padding:0 3px} span{gap:1px}}
 button[hidden],nav [hidden]{display:none}
 .mutter { position:fixed; left:50%; bottom:17%; transform:translateX(-50%); font:600 18px system-ui,sans-serif; color:white; text-shadow:0 1px 5px black,0 1px 12px black; pointer-events:none }
+
+#blood-hud {
+  position:fixed; top:max(3.6vh,env(safe-area-inset-top)); left:50%; transform:translateX(-50%);
+  display:grid; justify-items:center; gap:6px; pointer-events:none;
+}
+#blood, #feed-hint {
+  display:flex; align-items:center; gap:9px; border-radius:24px; padding:8px 13px;
+  background:rgba(8,11,17,.78); border:1px solid #ffffff2b;
+  box-shadow:0 3px 12px #0004; font-weight:700;
+}
+#blood svg { width:15px; height:20px; filter:drop-shadow(0 0 5px #fa24374d) }
+#blood output { text-align:right; font-variant-numeric:tabular-nums; min-width:38px }
+.blood-track {
+  position:relative; width:clamp(110px,16vw,230px); height:10px;
+  background:#ffffff2e; border-radius:4px; overflow:hidden;
+}
+.blood-fill {
+  height:100%; background:linear-gradient(#ff6260,#f4283e 60%,#b40d28);
+  transform:scaleX(0); transform-origin:left;
+}
+#blood svg:not(.filled) {filter:grayscale(1);opacity:.55}
+#blood svg + svg {margin-left:-6px}
+#blood.drinking svg:not(.filled):first-of-type, #blood.drinking .filled + svg:not(.filled) {animation:beat .7s ease-in-out infinite;filter:none;opacity:1}
+@keyframes beat { 35% {transform:scale(1.22)} }
+#blood.full {border-color:#ff656e;box-shadow:0 0 16px #f72d416b}
+#feed-hint {font-size:12px;letter-spacing:.06em;text-transform:uppercase;padding:5px 11px}
+#feed-hint[hidden], .punctures[hidden], #touch #touch-bite[hidden] {display:none}
+.punctures {display:flex;gap:5px}
+.punctures i {width:8px;height:8px;border-radius:50%;background:#ffffff35}
+.punctures i.filled {background:#ff4853;box-shadow:0 0 5px #ff48537a}
+#touch #touch-bite {
+  right:calc(5vw + 69px); bottom:calc(max(6vh,env(safe-area-inset-bottom)) + 22px);
+  width:72px;height:72px; background:#bc152ddb; border:2px solid #ff9993;
+  font-size:16px;font-weight:800; text-transform:uppercase;
+}
+#touch #touch-bite:active {transform:scale(.92);background:#ff394c}
+@media(max-width:560px){
+  #blood-hud {top:calc(max(3.6vh,env(safe-area-inset-top)) + 48px)}
+}
+
+.finished nav,.finished #touch,.finished #blood-hud,.finished header {display:none}
+.finished #world {cursor:default}
+#victory:not([hidden]) {
+  position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;
+  justify-content:space-between;padding:18vh 0 9vh;background:linear-gradient(#10010477,transparent 54%,#0008);
+  animation:reveal .32s ease-out;
+}
+#victory strong {
+  font:italic 1000 clamp(48px,10vw,128px)/1 'Arial Black',system-ui,sans-serif;
+  letter-spacing:-.06em;color:#ff3943;text-shadow:0 4px 0 #680e16,0 8px 22px #090507;
+}
+#replay {border-radius:24px;padding:12px 26px;font-size:16px;font-weight:700;background:#111a}
+#replay:hover {background:#a61525}
+@keyframes reveal {from{opacity:0}to{opacity:1}}

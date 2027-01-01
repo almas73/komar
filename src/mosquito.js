@@ -9,7 +9,9 @@ export function mosquito(scene) {
   const shell=new T.MeshStandardMaterial({color:0x292129,roughness:.39,emissive:0x130e14})
   const markings=new T.MeshStandardMaterial({color:0xead5a5,emissive:0x473324})
   const eyes=new T.MeshStandardMaterial({color:0x342134,roughness:.18,emissive:0x260c1d})
-  const tail=new T.MeshStandardMaterial({color:0x9b3022,roughness:.45,emissive:0x440a04})
+  const empty=new T.Color(0x46333b), full=new T.Color(0xff1129)
+  const tail=new T.MeshStandardMaterial({color:empty,roughness:.32,emissive:0xff0714,emissiveIntensity:0})
+  const band=new T.MeshStandardMaterial({color:0x99847a,roughness:.5})
   oval(body,shell,0,0,0,.74,.82,1.09,16)
   oval(body,shell,0,.06,-1.25,.54,.5,.56,16)
   rod(body,shell,[0,-.05,-1.62],[0,-.69,-4.21],.093,.021,8)
@@ -20,15 +22,18 @@ export function mosquito(scene) {
     rod(body,shell,[s*.42,-.06,.34],[s*1.12,.03,1.04],.047,.032)
     oval(body,markings,s*1.12,.03,1.04,.084,.08,.104)
   }
+  batch(body)
+
+  // Keep the abdomen outside the static batch so it expands independently.
   const abdomen=group(body,0,0,.68)
+  const radius=[.23,.32,.395,.43,.42,.365,.28,.07]
   for(let i=0;i<7;i++){
     const z=i*.584
-    const r=.26+.169*Math.sin((i+.25)*.49)
-    const end=i===6?.08:r+.065*Math.cos((i+.25)*.49)
-    rod(abdomen,i>1 && i<6?tail:shell,[0,0,z],[0,0,z+.59],r,end,12)
-    rod(abdomen,i%2===0?markings:shell,[0,0,z],[0,0,z+.096],r+.025,r+.022,12)
+    rod(abdomen,tail,[0,0,z],[0,0,z+.584],radius[i],radius[i+1],20)
+    rod(abdomen,band,[0,0,z],[0,0,z+.051],radius[i]+.009,radius[i]+.015,20)
   }
-  batch(body)
+  batch(abdomen)
+  const pale=new T.Color(0x99847a), dark=new T.Color(0x8c0f22)
 
   const wings=[],legs=[]
   const film=new T.MeshBasicMaterial({color:0xcaedff,transparent:true,opacity:.38,depthWrite:false,side:T.DoubleSide})
@@ -65,16 +70,26 @@ export function mosquito(scene) {
     }
   }
   insect.traverse(m=>{m.castShadow=false;m.receiveShadow=false})
-  let cycle=0,phase=0,fold=0
-  function animate(dt,landed,speed,side){
+  let cycle=0,phase=0,fold=0,drinking=0
+  function animate(dt,landed,speed,side,meal){
     fold=T.MathUtils.damp(fold,landed?1:0,24,dt)
     cycle+=dt*Math.min(60,speed*880)
     phase+=dt*104
-    body.rotation.x=.31*(1-fold)-.09*fold
+    drinking=T.MathUtils.damp(drinking,meal.active?1:0,19,dt)
+    const pulse=drinking*Math.sin(phase*.086)
+    const swell=1+meal.fill*2.35+.058*pulse
+    abdomen.scale.set(swell,swell,1+.22*meal.fill)
+    tail.color.lerpColors(empty,full,Math.sqrt(meal.fill))
+    tail.emissiveIntensity=meal.fill*.43+drinking*.065
+    band.color.lerpColors(pale,dark,Math.sqrt(meal.fill))
+    // Lower the proboscis to the surface with each stab and lift the abdomen.
+    const dip=Math.max(meal.stab,drinking)
+    body.rotation.x=.31*(1-fold)-.09*fold-.27*dip+.014*pulse
+    body.position.y=-.064*dip
     body.rotation.z=T.MathUtils.damp(body.rotation.z,-side*.32*(1-fold),9,dt)
     for(const {wing,s} of wings){
       wing.rotation.order='YXZ'
-      wing.rotation.y=-s*(.47+fold*.96)
+      wing.rotation.y=-s*(.47+fold*.96-.49*drinking-.15*meal.fill)
       wing.rotation.z=s*((.25+Math.sin(phase)*.76)*(1-fold)+.12*fold)
       wing.rotation.x=-.07*fold
     }

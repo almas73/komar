@@ -1,3 +1,5 @@
+import { feeding } from './feeding.js'
+import { ending } from './ending.js'
 import { sound } from './sound.js'
 import * as T from 'three'
 import { forest, elevation } from './forest.js'
@@ -51,10 +53,12 @@ const keyboard=new T.Group()
 const person=new T.Group()
 scene.add(scenery,keyboard,person)
 forest(scenery)
-camp(scenery)
+const chair=camp(scenery)
 const play=pianist(person,piano(keyboard,scenery),glow)
-const fly=flight(camera,canvas,scene,person,keyboard,scenery)
 const performanceAudio=sound(camera)
+const meal=feeding(performanceAudio.bite)
+const fly=flight(camera,canvas,scene,person,keyboard,scenery,meal)
+const finale=ending(camera,person,chair,keyboard)
 
 const flecks=[]
 for(let i=0;i<106;i++){
@@ -75,8 +79,15 @@ renderer.setAnimationLoop(now=>{
   const dt=Math.max(0,Math.min(.05,(now-previous)/1000))
   previous=now
   time+=dt
-  play(time,performanceAudio(time))
-  fly(dt)
+  if(!meal.won){
+    finale.reset()
+    play(time,performanceAudio.update(time))
+    fly(dt)
+    if(meal.won)performanceAudio.stop()
+  }else{
+    fly(dt)
+    finale.update(dt)
+  }
   flecks.forEach(({x,y,z,light,core},i)=>{
     light.position.set(x+.22*Math.sin(.41*time+i),y+.13*Math.cos(.79*time+i*3.1),z+.23*Math.sin(time*.48+i*4))
     light.material.opacity=.35+.34*Math.sin(i+time*(.8+i%3*.38))

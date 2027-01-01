@@ -19,6 +19,14 @@
     </svg>
     KOMAR
   </header>
+  <div id="blood-hud">
+    <div id="blood" role="meter" aria-label="Blood" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <svg viewBox="0 0 20 26" aria-hidden="true"><path fill="#ff424d" d="M10 1C8 7 1.5 11 1.5 17a8.5 8.5 0 0 0 17 0C18.5 11 12 7 10 1Z"/><path d="M5 16q-1 4 3 5" stroke="#ffd1c3" stroke-width="1.7" stroke-linecap="round" fill="none"/></svg>
+      <div class="blood-track"><div class="blood-fill"></div></div>
+      <output>0%</output>
+    </div>
+    <div id="feed-hint" hidden><strong>Bite</strong><div class="punctures"></div></div>
+  </div>
   <button id="full" aria-label="Toggle fullscreen" title="Toggle fullscreen">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H4V9M15 4H20V9M9 20H4V15M15 20H20V15"/></svg>
   </button>
@@ -27,10 +35,14 @@
     <span><svg viewBox="0 0 18 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="1.5" width="14" height="21" rx="7"/><path d="M9 5v5" stroke-linecap="round"/></svg><label id="look">Click to look</label></span>
     <span><kbd>Space</kbd> <label id="lift">Up</label></span>
     <span id="descend"><kbd>Shift</kbd> Down</span>
-    <span id="bite" hidden><kbd>B</kbd> Bite</span>
+    <span id="bite" hidden><kbd>B</kbd> Bite ×5</span>
     <span><kbd>R</kbd> Reset</span>
   </nav>
-  <div id="touch"><div id="pad"><i></i></div><button data-key="Space" aria-label="Ascend">↑</button><button data-key="ShiftLeft" aria-label="Descend">↓</button><button data-key="KeyR" aria-label="Reset view">↺</button></div>
+  <div id="touch"><div id="pad"><i></i></div><button data-key="Space" aria-label="Ascend">↑</button><button data-key="ShiftLeft" aria-label="Descend">↓</button><button id="touch-bite" data-key="KeyB" hidden>Bite</button><button data-key="KeyR" aria-label="Reset view">↺</button></div>
+  <div id="victory" hidden>
+    <strong>WAISTED</strong>
+    <button id="replay">Play again</button>
+  </div>
   <script type="module" src="/src/main.js"></script>
 </body>
 </html>
