@@ -45,7 +45,7 @@ export function feeding(onBite) {
     const percent=Math.floor(fill*100)
     amount.textContent=percent+'%'
     meter.setAttribute('aria-valuenow',percent)
-    meter.setAttribute('aria-valuetext',percent+'% full, piano '+completed.pianist+'/3, hoodie '+completed.hoodie+'/3')
+    meter.setAttribute('aria-valuetext',percent+'% full, Kirill '+completed.pianist+'/3, Iskander '+completed.hoodie+'/3')
     bar.style.transform='scaleX('+fill+')'
   }
   function contact(id){
