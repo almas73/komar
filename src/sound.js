@@ -38,7 +38,18 @@ export function sound(camera) {
   caption.className='mutter'
   caption.hidden=true
   document.body.append(caption)
+  function syncAudioSession(){
+    // On iOS, media playback follows media volume even in Silent Mode.
+    const type=muted || document.hidden?'auto':'playback'
+    try{
+      const session=navigator.audioSession
+      if(session && session.type!==type)session.type=type
+    }catch{
+      // Keep using normal Web Audio if the browser rejects the session type.
+    }
+  }
   function unlock(){
+    syncAudioSession()
     speech?.unlock()
     if(!ctx){
       const Audio=window.AudioContext || window.webkitAudioContext
@@ -61,6 +72,7 @@ export function sound(camera) {
   const mute=document.querySelector('#mute')
   function toggleMute(){
     muted=!muted
+    syncAudioSession()
     mute.setAttribute('aria-pressed',String(muted))
     mute.setAttribute('aria-label',muted?'Unmute sound':'Mute sound')
     if(muted){
@@ -82,6 +94,7 @@ export function sound(camera) {
   document.addEventListener('visibilitychange',()=>{
     if(!ctx)return
     if(document.hidden){
+      syncAudioSession()
       quiet()
       ctx.suspend().catch(()=>{})
     }
